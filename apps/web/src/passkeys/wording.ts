@@ -4,14 +4,18 @@
  */
 
 /**
- * What the passkey dialog says, as plain functions.
+ * What the passkey surfaces say, as plain functions.
  *
- * The dialog itself is a component and holds no judgement of its own; everything
- * with a branch in it lives here, where it can be tested without a browser. That
- * matters most for the failure messages: a passkey ceremony fails in three quite
- * different ways - the person dismissed the prompt, the authenticator is already
- * registered, or the server refused - and the browser reports the first two as bare
- * `DOMException` names that mean nothing to a reader.
+ * Shared by the console's own passkey dialog, its sign-in page, and the end-user
+ * pages - the management page and the authorization sign-in page - so a ceremony
+ * that fails the same way is described the same way wherever it ran.
+ *
+ * The components hold no judgement of their own; everything with a branch in it
+ * lives here, where it can be tested without a browser. That matters most for the
+ * failure messages: a passkey ceremony fails in three quite different ways - the
+ * person dismissed the prompt, the authenticator is already registered, or the
+ * server refused - and the browser reports the first two as bare `DOMException`
+ * names that mean nothing to a reader.
  *
  * Author: John Grimes
  */
@@ -20,8 +24,12 @@ import { MAX_PASSKEYS_PER_ACCOUNT } from "@signet/core";
 
 import { describeError } from "../api/errors.js";
 
-/** Which ceremony a failure came from, since the wording differs. */
-export type Ceremony = "registration" | "sign-in";
+/**
+ * Which ceremony a failure came from, since the wording differs. A
+ * `confirmation` is a passkey standing in for the current password, which signs
+ * nobody in.
+ */
+export type Ceremony = "registration" | "sign-in" | "confirmation";
 
 /**
  * The count shown beneath the list.
@@ -51,6 +59,13 @@ export function registrationBlockedReason(count: number): string | undefined {
     ? `This account holds ${String(MAX_PASSKEYS_PER_ACCOUNT)} passkeys, which is the limit. Remove one before adding another.`
     : undefined;
 }
+
+/** What a dismissed or timed-out prompt is reported as, by ceremony. */
+const NOT_COMPLETED: Readonly<Record<Ceremony, string>> = {
+  registration: "Registration was not completed.",
+  "sign-in": "Sign-in was not completed.",
+  confirmation: "The passkey check was not completed.",
+};
 
 /**
  * The sentence to show when a ceremony did not complete.
@@ -85,9 +100,7 @@ export function describeCeremonyFailure(
     return "That authenticator already holds a passkey for this account. Use a different one, or remove the existing passkey first.";
   }
   if (name === "NotAllowedError") {
-    return ceremony === "registration"
-      ? "Registration was not completed."
-      : "Sign-in was not completed.";
+    return NOT_COMPLETED[ceremony];
   }
   return describeError(error);
 }

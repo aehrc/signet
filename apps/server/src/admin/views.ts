@@ -45,6 +45,7 @@ import type {
   EndpointKey,
   EndUser,
   EndUserInvitation,
+  EndUserPasskey,
   Policy,
   TenantMember,
 } from "@signet/db";
@@ -287,16 +288,18 @@ export function apiTokenView(token: ApiToken): Record<string, unknown> {
 }
 
 /**
- * A registered passkey.
+ * A registered passkey, a console account's or an end user's.
  *
  * Four fields out of nine, and the five left out are the whole reason this file
  * exists. The credential identifier and the public key are not secrets, but they are
- * of no use to the console, and a field a response does not carry is a field a later
+ * of no use to the reader, and a field a response does not carry is a field a later
  * change cannot start carrying by accident. What the reader needs is enough to
  * recognise the device they are about to remove: its name, when it was added, and
  * when it last let somebody in.
  */
-export function passkeyView(passkey: AdminPasskey): Record<string, unknown> {
+export function passkeyView(
+  passkey: AdminPasskey | EndUserPasskey,
+): Record<string, unknown> {
   return {
     id: passkey.id,
     name: passkey.name,

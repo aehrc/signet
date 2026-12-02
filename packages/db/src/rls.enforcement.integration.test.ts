@@ -51,6 +51,10 @@ import { recordConsent } from "./repositories/consents.js";
 import { insertEndpointKey } from "./repositories/endpointKeys.js";
 import { createEndpoint, upsertIdpConfig } from "./repositories/endpoints.js";
 import { issueEndUserInvitation } from "./repositories/endUserInvitations.js";
+import {
+  createEndUserPasskeyChallenge,
+  insertEndUserPasskey,
+} from "./repositories/endUserPasskeys.js";
 import { createEndUser, grantEndpointAccess } from "./repositories/endUsers.js";
 import { createEndUserSession } from "./repositories/endUserSessions.js";
 import { sqlStateOf } from "./repositories/errors.js";
@@ -127,6 +131,8 @@ interface Seeded {
   readonly endpointScope: EndpointScope;
   readonly clientScope: ClientScope;
   readonly sessionId: string;
+  /** The account seeded, which `end_user_passkeys` reaches its tenant through. */
+  readonly endUserId: string;
 }
 
 /** A row as the database renders it, for reconstruction and comparison. */
@@ -394,6 +400,24 @@ describeWithDatabase("row-level security as the serving role", () => {
     await withTenantScope(owner, clientScope, (bound) =>
       recordJti(bound, `assertion-${unique()}`, soon()),
     );
+    await withTenantScope(owner, tenantScope, (bound) =>
+      insertEndUserPasskey(bound, {
+        endUserId: endUser.id,
+        credentialId: `credential-${unique()}`,
+        publicKey: "not-a-real-key",
+        counter: 0,
+        transports: [],
+        name: "Passkey",
+      }),
+    );
+    await withTenantScope(owner, endpointScope, (bound) =>
+      createEndUserPasskeyChallenge(bound, {
+        challenge: `challenge-${unique()}`,
+        purpose: "registration",
+        endUserId: endUser.id,
+        expiresAt: soon(),
+      }),
+    );
 
     await withTenantScope(owner, endpointScope, (bound) =>
       issueEndUserInvitation(bound, {
@@ -412,7 +436,13 @@ describeWithDatabase("row-level security as the serving role", () => {
       action: "endpoint.created",
     });
 
-    return { tenantScope, endpointScope, clientScope, sessionId: session.id };
+    return {
+      tenantScope,
+      endpointScope,
+      clientScope,
+      sessionId: session.id,
+      endUserId: endUser.id,
+    };
   }
 
   /** Reads a table as the serving role, in whatever binding state it is in. */
@@ -501,6 +531,7 @@ describeWithDatabase("row-level security as the serving role", () => {
       tenants: [["id", mine.tenantScope.tenantId]],
       client_policy_overrides: [["client_id", mine.clientScope.clientRowId]],
       jti_replay: [["client_id", mine.clientScope.clientRowId]],
+      end_user_passkeys: [["end_user_id", mine.endUserId]],
     };
 
     return (

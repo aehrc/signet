@@ -193,6 +193,31 @@ describe("rowLevelSecurityStatements", () => {
     expect(policy).toContain("u.id = end_user_endpoints.end_user_id");
   });
 
+  it("scopes an end user's passkeys through the account that holds them", () => {
+    const policy = statements.find((statement) =>
+      statement.startsWith(
+        `create policy ${TENANT_POLICY_NAME} on end_user_passkeys `,
+      ),
+    );
+    expect(policy).toContain("u.id = end_user_passkeys.end_user_id");
+    expect(policy).toContain(
+      `u.tenant_id = nullif(current_setting('${TENANT_SETTING}', true), '')::uuid`,
+    );
+  });
+
+  it("checks the endpoint and any account a passkey challenge is bound to", () => {
+    // The endpoint alone would let a challenge be bound to another tenant's account,
+    // for the reason the access rows check both ends.
+    const policy = statements.find((statement) =>
+      statement.startsWith(
+        `create policy ${TENANT_POLICY_NAME} on end_user_passkey_challenges `,
+      ),
+    );
+    expect(policy).toContain("e.id = end_user_passkey_challenges.endpoint_id");
+    expect(policy).toContain("end_user_passkey_challenges.end_user_id is null");
+    expect(policy).toContain("u.id = end_user_passkey_challenges.end_user_id");
+  });
+
   it("scopes authorization codes through their session's endpoint", () => {
     const policy = statements.find((statement) =>
       statement.startsWith(

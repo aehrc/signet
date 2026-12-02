@@ -28,22 +28,34 @@
  * Author: John Grimes
  */
 
+import { endpointOffersPasskeys } from "@signet/core";
 import {
+  consumeEndUserPasskeyChallenge,
   findEndUserByUsername,
+  findEndUserPasskeyAtEndpoint,
   getEndUser,
   isEndUserEnabled,
   isPersonaSelectable,
+  recordEndUserPasskeyUse,
   verifyPassword,
   withTenantScope,
 } from "@signet/db";
 
 import { UNMATCHABLE_PASSWORD_HASH } from "../security/passwordTiming.js";
+import { verifyPasskeyAssertion } from "../security/webauthn.js";
 
+import type { ResolvedIssuerContext, ServerContext } from "../context.js";
 import type {
+  PasskeyAssertion,
+  PasskeyAssertionRefusal,
+} from "../security/webauthn.js";
+import type {
+  BoundEndpointScope,
   Database,
   Endpoint,
   EndpointEndUser,
   EndpointScope,
+  EndUserPasskeyChallengePurpose,
 } from "@signet/db";
 
 /** What a sign-in body may carry. Every field is unvalidated input. */
@@ -214,14 +226,194 @@ export async function signInEndUser(options: {
   }
 
   await options.recordFailure(authenticated.reason);
-  return {
-    ok: false,
-    status: 401,
-    body: {
-      error: "invalid_request",
-      error_description: "Those credentials were not accepted",
+  return CREDENTIALS_NOT_ACCEPTED;
+}
+
+/**
+ * The one answer every credential failure gets, on every surface and for every kind
+ * of credential.
+ *
+ * A wrong password, an unknown username, a disabled account and a passkey that did
+ * not verify all read the same, so the answer says nothing about which account exists
+ * or how it is configured. The distinction is in the audit trail.
+ */
+export const CREDENTIALS_NOT_ACCEPTED: EndUserSignInRefusal = {
+  ok: false,
+  status: 401,
+  body: {
+    error: "invalid_request",
+    error_description: "Those credentials were not accepted",
+  },
+};
+
+/**
+ * The refusal a passkey route answers at an endpoint that does not offer passkeys.
+ *
+ * Passkeys are offered only where local passwords are checked, by
+ * `endpointOffersPasskeys` in `@signet/core`. Answered rather than audited: the caller
+ * is being told what this endpoint does, not refused a credential.
+ *
+ * @param endpoint - The endpoint the request arrived at.
+ * @returns The refusal, or undefined when the endpoint offers passkeys.
+ */
+export function passkeysUnavailable(
+  endpoint: Endpoint,
+): EndUserSignInRefusal | undefined {
+  return endpointOffersPasskeys(endpoint.authMode)
+    ? undefined
+    : {
+        ok: false,
+        status: 400,
+        body: {
+          error: "invalid_request",
+          error_description:
+            "This endpoint does not sign people in with a password or a passkey",
+        },
+      };
+}
+
+/** What an end user passkey assertion is checked against. */
+export interface EndUserPasskeyCheck {
+  readonly context: ServerContext;
+  readonly issuerContext: ResolvedIssuerContext;
+  /** The browser's `AuthenticationResponseJSON`, unvalidated. */
+  readonly assertion: unknown;
+  /** What the challenge must have been minted for. */
+  readonly purpose: EndUserPasskeyChallengePurpose;
+  /**
+   * The account the challenge must be bound to, and the passkey must belong to.
+   *
+   * Null for a sign-in, whose challenge names nobody and whose credential names the
+   * account. An account for a reverification, where a signed-in person proves they
+   * hold one of their own passkeys: another account's passkey is then no credential at
+   * all, and is refused before the challenge is touched.
+   */
+  readonly boundTo: string | null;
+}
+
+/**
+ * Verifies an end user's passkey assertion at the endpoint the request arrived at.
+ *
+ * The credential resolves only to an account of this tenant with access to this
+ * endpoint, so another tenant's credential, and one whose account has no access here,
+ * are refused as an unknown credential. The challenge must have been minted at this
+ * endpoint for this purpose and bound to {@link EndUserPasskeyCheck.boundTo}.
+ *
+ * @param check - The request's context, the assertion and what it must prove.
+ * @returns The account and passkey, or why the assertion was refused.
+ */
+export async function verifyEndUserPasskey(
+  check: EndUserPasskeyCheck,
+): Promise<PasskeyAssertion<EndpointEndUser>> {
+  const { context, issuerContext, purpose, boundTo } = check;
+  /** Runs one statement bound to the endpoint the request arrived at. */
+  const atEndpoint = <T>(work: (bound: BoundEndpointScope) => Promise<T>) =>
+    withTenantScope(context.db, issuerContext.scope, work);
+
+  return await verifyPasskeyAssertion(
+    {
+      publicUrl: context.config.publicUrl,
+      find: async (credentialId) => {
+        const holder = await atEndpoint((bound) =>
+          findEndUserPasskeyAtEndpoint(bound, credentialId),
+        );
+        return boundTo === null || holder?.user.id === boundTo
+          ? holder
+          : undefined;
+      },
+      accountDisabled: (user) => !isEndUserEnabled(user),
+      spendChallenge: endUserChallengeSpender(
+        context,
+        issuerContext,
+        purpose,
+        boundTo,
+      ),
+      recordUse: (passkeyId, counter) =>
+        atEndpoint((bound) =>
+          recordEndUserPasskeyUse(bound, passkeyId, counter, context.clock()),
+        ),
     },
+    check.assertion,
+  );
+}
+
+/**
+ * Consumes an end user challenge at the request's endpoint, for one ceremony.
+ *
+ * The callback the WebAuthn verification calls with the challenge from the signed
+ * `clientDataJSON`. The challenge is spent whatever the outcome - single use is a
+ * property of presenting it - and accepted only when it was minted at this endpoint,
+ * for this purpose, bound to the account named.
+ *
+ * @param context - The server's dependencies.
+ * @param issuerContext - The endpoint the ceremony is completed at.
+ * @param purpose - What the challenge must have been minted for.
+ * @param boundTo - The account it must be bound to, or null for a sign-in's.
+ * @returns The callback to hand to the verification.
+ */
+export function endUserChallengeSpender(
+  context: ServerContext,
+  issuerContext: ResolvedIssuerContext,
+  purpose: EndUserPasskeyChallengePurpose,
+  boundTo: string | null,
+): (challenge: string) => Promise<boolean> {
+  return async (challenge) => {
+    const consumed = await withTenantScope(
+      context.db,
+      issuerContext.scope,
+      (bound) =>
+        consumeEndUserPasskeyChallenge(
+          bound,
+          challenge,
+          purpose,
+          context.clock(),
+        ),
+    );
+    return consumed !== undefined && consumed.endUserId === boundTo;
   };
+}
+
+/**
+ * Signs an end user in with a passkey, deciding what to answer when it fails.
+ *
+ * The passkey counterpart of {@link signInEndUser}, used by the authorization flow's
+ * sign-in, the management page's and password recovery. Every credential failure is
+ * audited through the caller's callback, with the reason and the account when the
+ * credential named one, and answered with {@link CREDENTIALS_NOT_ACCEPTED}.
+ *
+ * @param options - The request's context, the assertion and the audit callback.
+ * @param options.context - The server's dependencies.
+ * @param options.issuerContext - The endpoint being signed into.
+ * @param options.assertion - The browser's `AuthenticationResponseJSON`, unvalidated.
+ * @param options.recordFailure - Audits a credential failure.
+ * @returns The account, or the refusal to answer with.
+ */
+export async function signInEndUserWithPasskey(options: {
+  readonly context: ServerContext;
+  readonly issuerContext: ResolvedIssuerContext;
+  readonly assertion: unknown;
+  readonly recordFailure: (
+    reason: PasskeyAssertionRefusal,
+    user?: EndpointEndUser,
+  ) => Promise<void>;
+}): Promise<EndUserSignIn> {
+  const unavailable = passkeysUnavailable(options.issuerContext.endpoint);
+  if (unavailable !== undefined) {
+    return unavailable;
+  }
+
+  const outcome = await verifyEndUserPasskey({
+    context: options.context,
+    issuerContext: options.issuerContext,
+    assertion: options.assertion,
+    purpose: "authentication",
+    boundTo: null,
+  });
+  if (outcome.ok) {
+    return { ok: true, user: outcome.user };
+  }
+  await options.recordFailure(outcome.reason, outcome.user);
+  return CREDENTIALS_NOT_ACCEPTED;
 }
 
 /**

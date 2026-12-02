@@ -23,11 +23,9 @@
  * password sign-in gives. The distinction lives in the audit trail, which is where a
  * person who is entitled to it can read it.
  *
- * **The relying party is the deployment's public URL**, never a request header. A
- * Host-derived RP ID would let a misrouted request bind credentials to an identity
- * the operator did not choose, and the origin check in `clientDataJSON` is the whole
- * of the phishing resistance a passkey buys - it is worth exactly what the value it
- * is compared against is worth.
+ * **The ceremonies themselves are shared** with end users' passkeys, in
+ * `../security/webauthn.ts`: the relying party, the options and the verification are
+ * the same for every account, and only the rows and the audit events differ.
  *
  * Author: John Grimes
  */
@@ -38,11 +36,9 @@ import {
   passkeyRegistrationSchema,
 } from "@signet/contracts";
 import {
-  decidePasskeySignIn,
   MAX_PASSKEYS_PER_ACCOUNT,
   passkeyCapReached,
   passkeyName,
-  PASSKEY_CHALLENGE_TTL_SECONDS,
 } from "@signet/core";
 import {
   consumeAdminPasskeyChallenge,
@@ -54,15 +50,12 @@ import {
   removeAdminPasskey,
   verifyPassword,
 } from "@signet/db";
-import {
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
-} from "@simplewebauthn/server";
-import { isoBase64URL } from "@simplewebauthn/server/helpers";
 
-import { adminErrorBody, statusForAdminError } from "./errors.js";
+import {
+  adminErrorBody,
+  refuseAdminRequest,
+  statusForAdminError,
+} from "./errors.js";
 import { parseBody } from "./requestBody.js";
 import {
   establishAdminSession,
@@ -71,47 +64,17 @@ import {
 } from "./session.js";
 import { passkeyView } from "./views.js";
 import { requestMetadata } from "../http/requestMeta.js";
+import {
+  passkeyAuthenticationOptions,
+  passkeyChallengeExpiry,
+  passkeyRegistrationOptions,
+  verifyPasskeyAssertion,
+  verifyPasskeyRegistration,
+} from "../security/webauthn.js";
 
 import type { AdminPrincipal, AdminUserPrincipal } from "./principal.js";
 import type { ServerContext, SignetEnvironment } from "../context.js";
-import type { AdminPasskeyChallenge, AdminUser } from "@signet/db";
-import type {
-  AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
-  RegistrationResponseJSON,
-} from "@simplewebauthn/server";
 import type { Context } from "hono";
-
-/** How the browser is told to identify this deployment. */
-interface RelyingParty {
-  /** The RP ID: the hostname credentials are scoped to. */
-  readonly id: string;
-  /** The origin a ceremony must have been performed on. */
-  readonly origin: string;
-  /** What the browser shows the person during the prompt. */
-  readonly name: string;
-}
-
-/**
- * The relying party, derived from the deployment's public URL and nothing else.
- *
- * `publicUrl` is already the source of truth for whether the session cookie is
- * marked `Secure`, so a passkey bound to a different identity than the cookie is not
- * a state this deployment can reach.
- */
-function relyingParty(publicUrl: string): RelyingParty {
-  const url = new URL(publicUrl);
-  return { id: url.hostname, origin: url.origin, name: "Signet" };
-}
-
-/** Answers an admin API refusal. */
-function refuse(
-  c: Context<SignetEnvironment>,
-  code: Parameters<typeof adminErrorBody>[0],
-  message: string,
-) {
-  return c.json(adminErrorBody(code, message), statusForAdminError(code));
-}
 
 /**
  * Narrows the caller to a person, or answers 403.
@@ -126,7 +89,7 @@ function requirePerson(
 ): AdminUserPrincipal | Response {
   const principal: AdminPrincipal = c.get("principal");
   if (principal.kind !== "admin-user") {
-    return refuse(
+    return refuseAdminRequest(
       c,
       "forbidden",
       "Passkeys are managed by the person who owns the account, in a browser session",
@@ -174,13 +137,6 @@ async function personWithPassword(
   return principal;
 }
 
-/** When a challenge minted now stops being valid. */
-function challengeExpiry(context: ServerContext): Date {
-  return new Date(
-    context.clock().getTime() + PASSKEY_CHALLENGE_TTL_SECONDS * 1000,
-  );
-}
-
 /**
  * Handles `GET /api/v1/account/passkeys`: the caller's own passkeys.
  *
@@ -216,40 +172,28 @@ export function adminPasskeyRegistrationOptionsHandler(context: ServerContext) {
 
     const existing = await listAdminPasskeys(context.db, principal.user.id);
     if (passkeyCapReached(existing.length)) {
-      return refuse(
+      return refuseAdminRequest(
         c,
         "conflict",
         `This account already holds ${String(MAX_PASSKEYS_PER_ACCOUNT)} passkeys, which is the limit. Remove one before adding another.`,
       );
     }
 
-    const party = relyingParty(context.config.publicUrl);
-    const options = await generateRegistrationOptions({
-      rpName: party.name,
-      rpID: party.id,
-      userName: principal.user.email,
-      userDisplayName: principal.user.displayName,
-      // The account identifier, so an authenticator that already holds a
-      // credential for this person replaces it rather than accumulating.
-      userID: new TextEncoder().encode(principal.user.id),
-      attestationType: "none",
-      // What stops the same authenticator being registered twice: the browser
-      // refuses rather than the server having to detect a duplicate afterwards.
-      excludeCredentials: existing.map((passkey) => ({
-        id: passkey.credentialId,
-        transports: passkey.transports as AuthenticatorTransportFuture[],
-      })),
-      authenticatorSelection: {
-        residentKey: "required",
-        userVerification: "required",
+    const options = await passkeyRegistrationOptions(
+      context.config.publicUrl,
+      {
+        id: principal.user.id,
+        name: principal.user.email,
+        displayName: principal.user.displayName,
       },
-    });
+      existing,
+    );
 
     await createAdminPasskeyChallenge(context.db, {
       challenge: options.challenge,
       purpose: "registration",
       adminUserId: principal.user.id,
-      expiresAt: challengeExpiry(context),
+      expiresAt: passkeyChallengeExpiry(context.clock()),
     });
 
     return c.json(options);
@@ -259,12 +203,8 @@ export function adminPasskeyRegistrationOptionsHandler(context: ServerContext) {
 /**
  * Handles `POST /api/v1/account/passkeys`: completes a registration.
  *
- * The challenge is spent inside the library's own verification, through the callback
- * it offers for exactly this: the value being checked is the one from the signed
- * `clientDataJSON`, so there is no second parse of the ceremony to disagree with the
- * first. A challenge that turns out to belong to somebody else is spent all the same
- * and then refused - single use is a property of presenting it, not of presenting it
- * successfully.
+ * The challenge is spent during verification and must have been minted for the
+ * caller; see `verifyPasskeyRegistration`.
  *
  * @param context - The server's dependencies.
  */
@@ -279,13 +219,11 @@ export function adminPasskeyRegisterHandler(context: ServerContext) {
       return body;
     }
 
-    const party = relyingParty(context.config.publicUrl);
-    let consumed: AdminPasskeyChallenge | undefined;
-
-    const verification = await verifyRegistrationResponse({
-      response: body.response as unknown as RegistrationResponseJSON,
-      expectedChallenge: async (challenge) => {
-        consumed = await consumeAdminPasskeyChallenge(
+    const credential = await verifyPasskeyRegistration(
+      context.config.publicUrl,
+      body.response,
+      async (challenge) => {
+        const consumed = await consumeAdminPasskeyChallenge(
           context.db,
           challenge,
           "registration",
@@ -293,27 +231,20 @@ export function adminPasskeyRegisterHandler(context: ServerContext) {
         );
         return consumed?.adminUserId === principal.user.id;
       },
-      expectedOrigin: party.origin,
-      expectedRPID: party.id,
-      requireUserVerification: true,
-    }).catch(() => ({ verified: false }) as const);
+    );
 
-    if (!verification.verified) {
-      return refuse(
+    if (credential === undefined) {
+      return refuseAdminRequest(
         c,
         "invalid_request",
         "That passkey could not be registered. Start again from the passkey list.",
       );
     }
 
-    const credential = verification.registrationInfo.credential;
     const existing = await listAdminPasskeys(context.db, principal.user.id);
     const stored = await insertAdminPasskey(context.db, {
+      ...credential,
       adminUserId: principal.user.id,
-      credentialId: credential.id,
-      publicKey: isoBase64URL.fromBuffer(credential.publicKey),
-      counter: credential.counter,
-      transports: [...(credential.transports ?? [])],
       name: passkeyName(body.name, existing.length),
     });
 
@@ -321,7 +252,7 @@ export function adminPasskeyRegisterHandler(context: ServerContext) {
       // Both refusals are races against the options request that permitted this
       // one: another ceremony filled the account, or this authenticator was
       // registered in between. Neither is worth distinguishing to the caller.
-      return refuse(
+      return refuseAdminRequest(
         c,
         "invalid_request",
         "That passkey could not be registered. Start again from the passkey list.",
@@ -363,7 +294,11 @@ export function adminPasskeyRemoveHandler(context: ServerContext) {
       passkeyId,
     );
     if (!removed) {
-      return refuse(c, "not_found", "No such passkey on this account");
+      return refuseAdminRequest(
+        c,
+        "not_found",
+        "No such passkey on this account",
+      );
     }
 
     await recordAuthenticationEvent(
@@ -389,18 +324,15 @@ export function adminPasskeyRemoveHandler(context: ServerContext) {
  */
 export function adminPasskeySignInOptionsHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
-    const party = relyingParty(context.config.publicUrl);
-    const options = await generateAuthenticationOptions({
-      rpID: party.id,
-      allowCredentials: [],
-      userVerification: "required",
-    });
+    const options = await passkeyAuthenticationOptions(
+      context.config.publicUrl,
+    );
 
     await createAdminPasskeyChallenge(context.db, {
       challenge: options.challenge,
       purpose: "authentication",
       adminUserId: null,
-      expiresAt: challengeExpiry(context),
+      expiresAt: passkeyChallengeExpiry(context.clock()),
     });
 
     return c.json(options);
@@ -410,14 +342,9 @@ export function adminPasskeySignInOptionsHandler(context: ServerContext) {
 /**
  * Handles `POST /api/v1/session/passkey`: completes a sign-in.
  *
- * The order is: find the credential, spend the challenge and check the signature,
- * then apply the policy. User verification is *not* enforced by the library here -
- * `requireUserVerification` is off and `decidePasskeySignIn` decides instead - so
- * that the rule which lets a passkey stand in for a second factor is stated once, in
- * `@signet/core`, where both its directions are tested.
- *
- * No TOTP is asked for, whatever the account has enrolled. The authenticator
- * verified its user, which is the second factor.
+ * The ceremony and the policy are `verifyPasskeyAssertion`'s. No TOTP is asked for,
+ * whatever the account has enrolled: the authenticator verified its user, which is
+ * the second factor.
  *
  * @param context - The server's dependencies.
  */
@@ -428,83 +355,44 @@ export function adminPasskeySignInHandler(context: ServerContext) {
     if (body instanceof Response) {
       return body;
     }
-    const assertion = body as unknown as AuthenticationResponseJSON;
 
-    /** Records the refusal and answers with the one sentence every refusal gets. */
-    const refuseSignInAs = async (reason: string, user?: AdminUser) => {
+    const outcome = await verifyPasskeyAssertion(
+      {
+        publicUrl: context.config.publicUrl,
+        find: (credentialId) =>
+          findAdminPasskeyByCredentialId(context.db, credentialId),
+        accountDisabled: (user) => user.disabledAt !== null,
+        spendChallenge: async (challenge) =>
+          (await consumeAdminPasskeyChallenge(
+            context.db,
+            challenge,
+            "authentication",
+            context.clock(),
+          )) !== undefined,
+        recordUse: (passkeyId, counter) =>
+          recordAdminPasskeyUse(
+            context.db,
+            passkeyId,
+            counter,
+            context.clock(),
+          ),
+      },
+      body,
+    );
+
+    if (!outcome.ok) {
+      // Every refusal gets the one sentence; the reason is for the audit trail.
       await recordAuthenticationEvent(
         context,
         metadata,
-        user,
+        outcome.user,
         "admin.login-failed",
-        { method: "passkey", reason },
+        { method: "passkey", reason: outcome.reason },
       );
       return refuseSignIn(c);
-    };
-
-    const registered =
-      typeof assertion.id === "string"
-        ? await findAdminPasskeyByCredentialId(context.db, assertion.id)
-        : undefined;
-
-    if (registered === undefined) {
-      // Nothing to verify against, and nobody to attribute the attempt to. The
-      // challenge is left to expire rather than being spent by a caller who has
-      // not shown they hold anything.
-      return await refuseSignInAs("unknown-credential");
     }
 
-    const party = relyingParty(context.config.publicUrl);
-    const verification = await verifyAuthenticationResponse({
-      response: assertion,
-      expectedChallenge: async (challenge) =>
-        (await consumeAdminPasskeyChallenge(
-          context.db,
-          challenge,
-          "authentication",
-          context.clock(),
-        )) !== undefined,
-      expectedOrigin: party.origin,
-      expectedRPID: party.id,
-      credential: {
-        id: registered.passkey.credentialId,
-        publicKey: isoBase64URL.toBuffer(registered.passkey.publicKey),
-        counter: registered.passkey.counter,
-        transports: registered.passkey
-          .transports as AuthenticatorTransportFuture[],
-      },
-      // Decided by the policy below instead, so the rule has one home.
-      requireUserVerification: false,
-    }).catch(() => {});
-
-    if (verification === undefined || !verification.verified) {
-      return await refuseSignInAs("ceremony-rejected", registered.user);
-    }
-
-    const decision = decidePasskeySignIn({
-      credential: { counter: registered.passkey.counter },
-      accountDisabled: registered.user.disabledAt !== null,
-      userVerified: verification.authenticationInfo.userVerified,
-      reportedCounter: verification.authenticationInfo.newCounter,
-    });
-    if (!decision.ok) {
-      return await refuseSignInAs(decision.reason, registered.user);
-    }
-
-    const recorded = await recordAdminPasskeyUse(
-      context.db,
-      registered.passkey.id,
-      verification.authenticationInfo.newCounter,
-      context.clock(),
-    );
-    if (!recorded) {
-      // The statement carries the same counter condition the policy just applied,
-      // so this is a concurrent sign-in having advanced it underneath us. Refusing
-      // is the conservative reading: one of the two may be a clone.
-      return await refuseSignInAs("counter-regressed", registered.user);
-    }
-
-    return await establishAdminSession(context, c, registered.user, metadata, {
+    return await establishAdminSession(context, c, outcome.user, metadata, {
       method: "passkey",
     });
   };

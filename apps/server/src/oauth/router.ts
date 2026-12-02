@@ -35,6 +35,17 @@ import {
   smartConfigurationHandler,
 } from "./discovery.js";
 import {
+  endUserPasskeyOptionsHandler,
+  manageAccountHandler,
+  managePasskeyRegisterHandler,
+  managePasskeyRegistrationOptionsHandler,
+  managePasskeyRemoveHandler,
+  managePasswordChangeHandler,
+  managePasswordPasskeyOptionsHandler,
+  managePasswordRecoveryHandler,
+  manageSignInWithPasskeyHandler,
+} from "./endUserPasskeys.js";
+import {
   federationCallbackHandler,
   federationStartHandler,
 } from "./federation.js";
@@ -42,6 +53,7 @@ import {
   interactionConsentHandler,
   interactionContextHandler,
   interactionLoginHandler,
+  interactionPasskeyHandler,
   interactionStateHandler,
 } from "./interaction.js";
 import { introspectHandler } from "./introspect.js";
@@ -128,12 +140,23 @@ export function createOAuthRouter(
   router.get(path("/userinfo"), userinfoHandler(context));
   // The interaction API, called by the end-user pages on the same origin.
   router.get(path("/interaction/:sessionId"), interactionStateHandler(context));
-  // The two surfaces that check a password. Ten a minute per address: see the
-  // limit's own documentation for why that is the number.
+  // The surfaces that check a password or verify a passkey. Ten a minute per
+  // address: see the limit's own documentation for why that is the number.
   router.post(
     path("/interaction/:sessionId/login"),
     rateLimit("signIn", context),
     interactionLoginHandler(context),
+  );
+  router.post(
+    path("/interaction/:sessionId/passkey"),
+    rateLimit("signIn", context),
+    interactionPasskeyHandler(context),
+  );
+  // Mints a challenge for a caller who has shown nothing, so it is limited too.
+  router.post(
+    path("/passkey/options"),
+    rateLimit("signIn", context),
+    endUserPasskeyOptionsHandler(context),
   );
   router.post(
     path("/interaction/:sessionId/context"),
@@ -173,6 +196,41 @@ export function createOAuthRouter(
     manageAuthorizationsHandler(context),
   );
   router.post(path("/manage/revoke"), manageRevokeHandler(context));
+
+  // Passkeys and passwords, at every endpoint of the tenant the account can use; see
+  // `./endUserPasskeys.js`. Every route that checks a password or verifies a passkey
+  // is limited like the sign-in.
+  router.post(
+    path("/manage/session/passkey"),
+    rateLimit("signIn", context),
+    manageSignInWithPasskeyHandler(context),
+  );
+  router.post(
+    path("/manage/password-recovery"),
+    rateLimit("signIn", context),
+    managePasswordRecoveryHandler(context),
+  );
+  router.get(path("/manage/account"), manageAccountHandler(context));
+  router.post(
+    path("/manage/passkeys/options"),
+    rateLimit("signIn", context),
+    managePasskeyRegistrationOptionsHandler(context),
+  );
+  router.post(path("/manage/passkeys"), managePasskeyRegisterHandler(context));
+  router.delete(
+    path("/manage/passkeys/:passkeyId"),
+    rateLimit("signIn", context),
+    managePasskeyRemoveHandler(context),
+  );
+  router.post(
+    path("/manage/password/passkey-options"),
+    managePasswordPasskeyOptionsHandler(context),
+  );
+  router.post(
+    path("/manage/password"),
+    rateLimit("signIn", context),
+    managePasswordChangeHandler(context),
+  );
 
   // Invitation links issued before accounts moved to the tenant point at the
   // endpoint's old page. The browser keeps the `#token` fragment across a redirect,

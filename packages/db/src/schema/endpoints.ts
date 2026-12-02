@@ -30,7 +30,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { createdAt, timestamps } from "./columns.js";
+import {
+  createdAt,
+  passkeyChallenge,
+  passkeyCredential,
+  timestamps,
+} from "./columns.js";
 import {
   endpointAuthModeEnum,
   endpointConsentModeEnum,
@@ -373,6 +378,72 @@ export const endUserEndpoints = pgTable(
   ],
 );
 
+/**
+ * A WebAuthn passkey registered against an end user's account.
+ *
+ * Belongs to the tenant's account rather than to one endpoint, as the password does:
+ * a person signs in with it at every endpoint they have access to, and at none they
+ * have not - the access row decides that at sign-in, not this table. An account holds
+ * up to ten, and only an account with a password holds any: a passkey is an
+ * additional way in, never the only one. None of the columns is a secret; see
+ * `passkeyCredential` in `./columns.ts`.
+ *
+ * The relying party is the deployment's hostname, shared by every tenant and by the
+ * console, so the credential identifier is unique across the whole table and sign-in
+ * refuses one that is not an account of the tenant being signed into.
+ */
+export const endUserPasskeys = pgTable(
+  "end_user_passkeys",
+  {
+    ...passkeyCredential(),
+    endUserId: uuid("end_user_id")
+      .notNull()
+      .references(() => endUsers.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("end_user_passkeys_credential_id_unique").on(
+      table.credentialId,
+    ),
+    index("end_user_passkeys_end_user_id_idx").on(table.endUserId),
+  ],
+);
+
+/**
+ * An outstanding end user ceremony challenge, minted at one endpoint.
+ *
+ * Bound to the endpoint that minted it, so a challenge issued for one endpoint's
+ * sign-in page cannot be spent at another's. The purpose is one of three:
+ *
+ *   - `registration`, minted once the current password was checked, and bound to
+ *     the account.
+ *   - `authentication`, minted for an unauthenticated sign-in or password recovery,
+ *     and bound to nobody - a discoverable credential names its account only when
+ *     the assertion arrives.
+ *   - `reverification`, minted for a signed-in person so a passkey can stand in for
+ *     their current password, and bound to the account.
+ */
+export const endUserPasskeyChallenges = pgTable(
+  "end_user_passkey_challenges",
+  {
+    ...passkeyChallenge(),
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => endpoints.id, { onDelete: "cascade" }),
+    /** The account a challenge was minted for; null for `authentication`. */
+    endUserId: uuid("end_user_id").references(() => endUsers.id, {
+      onDelete: "cascade",
+    }),
+  },
+  (table) => [
+    uniqueIndex("end_user_passkey_challenges_challenge_unique").on(
+      table.challenge,
+    ),
+    index("end_user_passkey_challenges_endpoint_id_idx").on(table.endpointId),
+    index("end_user_passkey_challenges_end_user_id_idx").on(table.endUserId),
+    index("end_user_passkey_challenges_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
 /** An endpoint row as selected. */
 export type Endpoint = typeof endpoints.$inferSelect;
 /** Values required to insert an endpoint. */
@@ -402,3 +473,12 @@ export type EndUserEndpoint = typeof endUserEndpoints.$inferSelect;
  */
 export type EndpointEndUser = EndUser &
   Pick<EndUserEndpoint, "fhirUserReference" | "defaultContext">;
+
+/** An end user's registered passkey, as selected. */
+export type EndUserPasskey = typeof endUserPasskeys.$inferSelect;
+/** Values required to insert an end user's passkey. */
+export type NewEndUserPasskey = typeof endUserPasskeys.$inferInsert;
+
+/** An outstanding end user ceremony challenge, as selected. */
+export type EndUserPasskeyChallenge =
+  typeof endUserPasskeyChallenges.$inferSelect;

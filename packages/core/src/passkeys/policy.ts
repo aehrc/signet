@@ -10,8 +10,12 @@
  * an assertion signature is `@simplewebauthn/server`'s job, in `apps/server`, and
  * this package holds no dependencies at all. What is here is everything Signet
  * decides *around* the signature - the rules a reviewer has to be able to read
- * without a database or a browser, and which the console and the server must agree
+ * without a database or a browser, and which the pages and the server must agree
  * on by construction rather than by coincidence.
+ *
+ * The rules are the same for every kind of account that holds passkeys - a console
+ * identity and a tenant's end user alike. What differs between them is where the
+ * rows live and who may see them, which is the data layer's business, not this one.
  *
  * Every rule refuses unless something admits it. A sign-in is accepted only when the
  * credential is registered, the account is live, the authenticator verified its
@@ -22,12 +26,12 @@
  */
 
 /**
- * The most passkeys one console account may hold.
+ * The most passkeys one account may hold, whether a console identity or an end user.
  *
  * A cap rather than no limit because the registration options carry every
  * registered credential id in `excludeCredentials`, and an unbounded list is a
  * response that grows with whatever an attacker holding a session can register. Ten
- * is comfortably more devices than a person administers from.
+ * is comfortably more devices than a person signs in from.
  */
 export const MAX_PASSKEYS_PER_ACCOUNT = 10;
 

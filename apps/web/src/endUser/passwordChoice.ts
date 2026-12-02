@@ -50,3 +50,20 @@ export function passwordChoiceIssues(
       : { confirmation: "The two passwords are not the same." }),
   };
 }
+
+/**
+ * Whether a password and its confirmation can be sent.
+ *
+ * @param password - The password chosen.
+ * @param confirmation - The same password, typed again.
+ * @returns True when {@link passwordChoiceIssues} finds nothing wrong.
+ * @example
+ * choiceIsAcceptable("correct horse", "correct horse");
+ * // => true
+ */
+export function choiceIsAcceptable(
+  password: string,
+  confirmation: string,
+): boolean {
+  return Object.keys(passwordChoiceIssues(password, confirmation)).length === 0;
+}

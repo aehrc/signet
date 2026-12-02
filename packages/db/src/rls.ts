@@ -159,11 +159,15 @@ const TENANT_PREDICATES: Readonly<Record<string, string>> = {
   // Both ends: an access row joins an account to an endpoint, and both must be the
   // current tenant's. Checking only the endpoint would let a row admit another
   // tenant's account, since a foreign key check does not pass through the policies.
-  end_user_endpoints: `${viaEndpoint("end_user_endpoints")} and exists (
-    select 1 from end_users u
-    where u.id = end_user_endpoints.end_user_id
-      and u.tenant_id = ${CURRENT_TENANT}
-  )`,
+  end_user_endpoints: `${viaEndpoint("end_user_endpoints")} and ${viaEndUser("end_user_endpoints")}`,
+
+  // One hop: through the account the passkey is registered against. A passkey
+  // belongs to the tenant's account rather than to one endpoint, as the password does.
+  end_user_passkeys: viaEndUser("end_user_passkeys"),
+
+  // The endpoint the challenge was minted at, and the account it is bound to when it
+  // is bound to one - for the reason the access rows check both ends.
+  end_user_passkey_challenges: `${viaEndpoint("end_user_passkey_challenges")} and (end_user_passkey_challenges.end_user_id is null or ${viaEndUser("end_user_passkey_challenges")})`,
 
   // Two hops: through the client, which is on an endpoint.
   client_policy_overrides: viaClient("client_policy_overrides", "client_id"),
@@ -205,6 +209,15 @@ function viaEndpoint(table: string): string {
     select 1 from endpoints e
     where e.id = ${table}.endpoint_id
       and e.tenant_id = ${CURRENT_TENANT}
+  )`;
+}
+
+/** `EXISTS` through the row's own `end_user_id`. */
+function viaEndUser(table: string): string {
+  return `exists (
+    select 1 from end_users u
+    where u.id = ${table}.end_user_id
+      and u.tenant_id = ${CURRENT_TENANT}
   )`;
 }
 

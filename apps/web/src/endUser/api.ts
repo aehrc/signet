@@ -22,8 +22,19 @@
 
 import { requestJson } from "../api/request.js";
 
+import type { PasswordChangeBody } from "./accountSecurity.js";
+import type {
+  PasskeyRegistration,
+  PasskeyRemoval,
+  PasskeyView,
+} from "../api/types.js";
 import type { InteractionView as InteractionState } from "@signet/contracts";
 import type { TenantBranding } from "@signet/core";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
 
 export type {
   InteractionStep,
@@ -228,6 +239,184 @@ export async function revokeAuthorization(
   return await request(`${issuerBase(tenant, endpoint)}/manage/revoke`, {
     method: "POST",
     body: { clientId },
+  });
+}
+
+/**
+ * Makes a request under the endpoint's management path, `{iss}/manage`.
+ *
+ * @param tenant - The tenant's slug.
+ * @param endpoint - The endpoint's slug.
+ * @param path - The path below `/manage`, starting with a slash.
+ * @param options - The method and body, as {@link request} takes them.
+ * @param options.method - The HTTP method; GET when omitted.
+ * @param options.body - The JSON body, if there is one.
+ */
+async function manageRequest<T>(
+  tenant: string,
+  endpoint: string,
+  path: string,
+  options: {
+    readonly method?: "GET" | "POST" | "DELETE";
+    readonly body?: unknown;
+  } = {},
+): Promise<T> {
+  return await request<T>(
+    `${issuerBase(tenant, endpoint)}/manage${path}`,
+    options,
+  );
+}
+
+/**
+ * Begins an unauthenticated passkey sign-in at the endpoint.
+ *
+ * The options name no credential: the browser offers whichever passkeys it holds for
+ * this site, and the server decides afterwards whether the one chosen belongs to an
+ * account with access here. The same options serve the authorization page, the
+ * management page's sign-in and password recovery.
+ */
+export async function requestPasskeySignInOptions(
+  tenant: string,
+  endpoint: string,
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return await request<PublicKeyCredentialRequestOptionsJSON>(
+    `${issuerBase(tenant, endpoint)}/passkey/options`,
+    { method: "POST" },
+  );
+}
+
+/** Signs in to an authorization with a passkey, and returns the step it is now on. */
+export async function submitPasskeyLogin(
+  tenant: string,
+  endpoint: string,
+  session: string,
+  assertion: AuthenticationResponseJSON,
+): Promise<InteractionState> {
+  return await request<InteractionState>(
+    `${issuerBase(tenant, endpoint)}/interaction/${encodeURIComponent(session)}/passkey`,
+    { method: "POST", body: assertion },
+  );
+}
+
+/** Signs an end user in to the management page with a passkey. */
+export async function manageSignInWithPasskey(
+  tenant: string,
+  endpoint: string,
+  assertion: AuthenticationResponseJSON,
+): Promise<{ user: ManagementView["user"] }> {
+  return await manageRequest(tenant, endpoint, "/session/passkey", {
+    method: "POST",
+    body: assertion,
+  });
+}
+
+/**
+ * Sets a forgotten password, proven by a passkey, and signs the person in.
+ *
+ * One request for both, because they are one gesture: the passkey that proves who
+ * the person is also opens the session that follows.
+ */
+export async function recoverPassword(
+  tenant: string,
+  endpoint: string,
+  recovery: {
+    readonly password: string;
+    readonly assertion: AuthenticationResponseJSON;
+  },
+): Promise<{ user: ManagementView["user"] }> {
+  return await manageRequest(tenant, endpoint, "/password-recovery", {
+    method: "POST",
+    body: recovery,
+  });
+}
+
+/** The signed-in person's account, as the Account security section shows it. */
+export interface AccountView {
+  readonly user: {
+    readonly displayName: string;
+    readonly username: string;
+  };
+  /** The tenant the account belongs to, which is how far its credentials reach. */
+  readonly tenant: { readonly name: string };
+  /** False for a persona or an account without a password, which hold no passkeys. */
+  readonly canManageCredentials: boolean;
+  readonly passkeys: readonly PasskeyView[];
+}
+
+/** Reads the signed-in person's account. */
+export async function readAccount(
+  tenant: string,
+  endpoint: string,
+): Promise<AccountView> {
+  return await manageRequest<AccountView>(tenant, endpoint, "/account");
+}
+
+/** Begins registering a passkey, confirming the current password. */
+export async function beginAccountPasskeyRegistration(
+  tenant: string,
+  endpoint: string,
+  password: string,
+): Promise<PublicKeyCredentialCreationOptionsJSON> {
+  return await manageRequest(tenant, endpoint, "/passkeys/options", {
+    method: "POST",
+    body: { password },
+  });
+}
+
+/** Stores the passkey the browser has just created. */
+export async function completeAccountPasskeyRegistration(
+  tenant: string,
+  endpoint: string,
+  registration: PasskeyRegistration,
+): Promise<PasskeyView> {
+  const { passkey } = await manageRequest<{ readonly passkey: PasskeyView }>(
+    tenant,
+    endpoint,
+    "/passkeys",
+    { method: "POST", body: registration },
+  );
+  return passkey;
+}
+
+/** Removes one of the signed-in person's passkeys, confirming the current password. */
+export async function removeAccountPasskey(
+  tenant: string,
+  endpoint: string,
+  removal: PasskeyRemoval,
+): Promise<void> {
+  await manageRequest<void>(
+    tenant,
+    endpoint,
+    `/passkeys/${encodeURIComponent(removal.passkeyId)}`,
+    { method: "DELETE", body: { password: removal.password } },
+  );
+}
+
+/**
+ * Begins a passkey confirmation of a password change, offering only the signed-in
+ * person's own passkeys.
+ */
+export async function requestPasswordChangePasskeyOptions(
+  tenant: string,
+  endpoint: string,
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return await manageRequest(tenant, endpoint, "/password/passkey-options", {
+    method: "POST",
+  });
+}
+
+/**
+ * Changes the signed-in person's password. Their other management sessions end; this
+ * one carries on.
+ */
+export async function changePassword(
+  tenant: string,
+  endpoint: string,
+  body: PasswordChangeBody,
+): Promise<void> {
+  await manageRequest<void>(tenant, endpoint, "/password", {
+    method: "POST",
+    body,
   });
 }
 

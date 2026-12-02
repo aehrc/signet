@@ -31,6 +31,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { EmailFields } from "./emailFields.js";
 import { EndpointAccessPanel } from "./endpointAccessPanel.js";
+import { EndUserPasskeysPanel } from "./endUserPasskeysPanel.js";
 import { InvitationPanel } from "./invitationPanel.js";
 import { tenantRoute } from "./routes.js";
 import { roleAllows, useConsoleContext } from "./useConsole.js";
@@ -265,6 +266,10 @@ export function UserDetailPage() {
 
       {current.isPersona ? null : (
         <InvitationPanel user={current} mayWrite={mayWrite} />
+      )}
+
+      {current.isPersona ? null : (
+        <EndUserPasskeysPanel user={current} mayWrite={mayWrite} />
       )}
 
       {mayWrite ? (

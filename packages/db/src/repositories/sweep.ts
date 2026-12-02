@@ -48,6 +48,7 @@ import {
 } from "./clients.js";
 import { deleteExpiredConsents } from "./consents.js";
 import { deleteExpiredEndUserInvitations } from "./endUserInvitations.js";
+import { deleteExpiredEndUserPasskeyChallenges } from "./endUserPasskeys.js";
 import { deleteExpiredEndUserSessions } from "./endUserSessions.js";
 import { deleteExpiredJtis } from "./jtiReplay.js";
 import { deleteExpiredLaunchContexts } from "./launchContexts.js";
@@ -78,12 +79,14 @@ export interface SweepCounts {
    */
   readonly endUserInvitations: number;
   /**
-   * Passkey ceremony challenges that were issued and never completed.
+   * Console passkey ceremony challenges that were issued and never completed.
    *
    * A browser prompt somebody dismissed leaves one behind, so these accumulate in
    * ordinary use rather than only when something goes wrong.
    */
   readonly passkeyChallenges: number;
+  /** End users' passkey ceremony challenges, for the same reason. */
+  readonly endUserPasskeyChallenges: number;
   /**
    * Vouched clients whose vouching lapsed longer ago than the retention window.
    *
@@ -152,6 +155,10 @@ export async function sweepExpiredRuntimeRows(
   const endUserSessions = await deleteExpiredEndUserSessions(db, now);
   const endUserInvitations = await deleteExpiredEndUserInvitations(db, now);
   const passkeyChallenges = await deleteExpiredAdminPasskeyChallenges(db, now);
+  const endUserPasskeyChallenges = await deleteExpiredEndUserPasskeyChallenges(
+    db,
+    now,
+  );
   const lapsedVouchedClients = await deleteLapsedVouchedClients(
     db,
     vouchedClientCutoff(now),
@@ -169,6 +176,7 @@ export async function sweepExpiredRuntimeRows(
     endUserSessions,
     endUserInvitations,
     passkeyChallenges,
+    endUserPasskeyChallenges,
     lapsedVouchedClients,
   };
 }

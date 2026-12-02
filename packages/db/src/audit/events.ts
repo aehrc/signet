@@ -93,6 +93,10 @@ export type AuditAction =
   | "end-user.login"
   | "end-user.login-failed"
   | "end-user.invitation-accepted"
+  | "end-user.passkey-registered"
+  | "end-user.passkey-removed"
+  | "end-user.password-changed"
+  | "end-user.password-recovered"
   // Authorization.
   | "authorize.requested"
   | "authorize.denied"
@@ -174,6 +178,11 @@ export const AUDIT_ACTION_DESCRIPTIONS: Readonly<Record<AuditAction, string>> =
     "end-user.login-failed": "End user sign-in was refused",
     "end-user.invitation-accepted":
       "End user chose a password through an invitation link",
+    "end-user.passkey-registered": "Passkey added to an end user's account",
+    "end-user.passkey-removed": "Passkey removed from an end user's account",
+    "end-user.password-changed": "End user changed their password",
+    "end-user.password-recovered":
+      "End user recovered a forgotten password with a passkey",
 
     "authorize.requested": "Authorization request received",
     "authorize.denied": "Authorization request refused",
@@ -259,6 +268,10 @@ export const AUDIT_ACTION_CATEGORIES: Readonly<
   "end-user.login": "authentication",
   "end-user.login-failed": "authentication",
   "end-user.invitation-accepted": "authentication",
+  "end-user.passkey-registered": "authentication",
+  "end-user.passkey-removed": "authentication",
+  "end-user.password-changed": "authentication",
+  "end-user.password-recovered": "authentication",
 
   "authorize.requested": "authorization",
   "authorize.denied": "authorization",

@@ -66,6 +66,8 @@ import type {
   IssuedInvitationView,
   LaunchSimulationView,
   MemberView,
+  PasskeyRegistration,
+  PasskeyRemoval,
   PasskeyView,
   PolicyView,
   PresetView,
@@ -77,7 +79,6 @@ import type {
   AuthenticationResponseJSON,
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
-  RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
 
 /** Every query key the console uses, so invalidation cannot miss one. */
@@ -133,6 +134,11 @@ export const keys = {
   ],
   invitation: (tenant: string, userId: string): QueryKey => [
     "invitation",
+    tenant,
+    userId,
+  ],
+  endUserPasskeys: (tenant: string, userId: string): QueryKey => [
+    "user-passkeys",
     tenant,
     userId,
   ],
@@ -249,10 +255,7 @@ export function useRegisterPasskeyOptions() {
 export function useRegisterPasskey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (registration: {
-      readonly name: string | null;
-      readonly response: RegistrationResponseJSON;
-    }) =>
+    mutationFn: async (registration: PasskeyRegistration) =>
       await postField<"passkey", PasskeyView>(
         PASSKEYS_PATH,
         "passkey",
@@ -268,10 +271,7 @@ export function useRegisterPasskey() {
 export function useRemovePasskey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (removal: {
-      readonly passkeyId: string;
-      readonly password: string;
-    }) => {
+    mutationFn: async (removal: PasskeyRemoval) => {
       await remove(passkeyPath(removal.passkeyId), {
         password: removal.password,
       });
@@ -965,6 +965,46 @@ export function useCancelInvitation(tenant: string, userId: string) {
     onSettled: async () => {
       await client.invalidateQueries({
         queryKey: keys.invitation(tenant, userId),
+      });
+    },
+  });
+}
+
+/** An end user's passkeys, as an administrator sees them. */
+export function useEndUserPasskeys(tenant: string, userId: string) {
+  return useQuery({
+    queryKey: keys.endUserPasskeys(tenant, userId),
+    queryFn: async ({ signal }) =>
+      await getField<"passkeys", readonly PasskeyView[]>(
+        tenantUserPath(tenant, userId, "/passkeys"),
+        "passkeys",
+        signal,
+      ),
+  });
+}
+
+/**
+ * Removes one of an end user's passkeys, on an administrator's authority.
+ *
+ * No password is asked for: the administrator's session is the authority, as it is
+ * for every other change to the account. Refreshed on settled, so a passkey somebody
+ * else already removed disappears rather than lingering beside the refusal.
+ */
+export function useRemoveEndUserPasskey(tenant: string, userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (passkeyId: string) => {
+      await remove(
+        tenantUserPath(
+          tenant,
+          userId,
+          `/passkeys/${encodeURIComponent(passkeyId)}`,
+        ),
+      );
+    },
+    onSettled: async () => {
+      await client.invalidateQueries({
+        queryKey: keys.endUserPasskeys(tenant, userId),
       });
     },
   });

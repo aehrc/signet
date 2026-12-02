@@ -231,9 +231,10 @@ Both directions are asserted in
 Every row it removes is already expired and refused on the strength of its own
 `expires_at`, so the sweep reclaims storage and can grant or revoke nothing, and
 nothing breaks on a deployment that skips a run. What makes it worth scheduling is
-`admin_passkey_challenges`: a row is written whenever a sign-in or registration
-ceremony starts and deleted only when one completes, so every browser prompt
-somebody dismisses leaves one behind, and the table grows in ordinary use.
+`admin_passkey_challenges` and `end_user_passkey_challenges`: a row is written
+whenever a sign-in or registration ceremony starts and deleted only when one
+completes, so every browser prompt somebody dismisses leaves one behind, and the
+tables grow in ordinary use.
 
 The Helm chart runs it as a CronJob at 03:17 daily in the cluster's timezone -
 UTC unless the control plane says otherwise, since the chart sets no `timeZone` -
@@ -338,7 +339,9 @@ link to choose one. Signet sends no mail: the console shows the link once, with 
 button that opens the administrator's own mail client with the message filled in and
 another that copies the link. The email address typed into that dialog is used for the
 message's recipient and is not sent to Signet. The same link resets a password that has
-been forgotten, and the console's user page offers it for any local account.
+been forgotten, and the console's user page offers it for any local account. A person
+who has registered a passkey can also reset a forgotten password themselves; see
+[Passkeys and passwords for end users](#passkeys-and-passwords-for-end-users).
 
 An invitation belongs to the tenant, as the account does. The link is
 `{public URL}/t/{tenant}/invitation#{token}`, a page branded with the tenant's logo, and
@@ -462,6 +465,59 @@ delete from admin_passkeys where id = '<the id above>';
 Removing a passkey never locks anybody out - the password still signs them in - so
 this is safe to do without warning the person first. Deleting or disabling the account
 itself removes its passkeys with it, by cascade.
+
+## Passkeys and passwords for end users
+
+An end user with a password manages their own passkeys and password from the
+management page of any endpoint in `local` auth mode they have access to,
+`{issuer}/manage`. The page's Account security section applies to the account, so a
+change made at one endpoint applies at every endpoint of the tenant. The authorization
+sign-in page links to the management page as "Manage your account", in a new tab so
+the app launch in progress is not abandoned.
+
+The password stays mandatory. A passkey is an additional way in, never a replacement,
+so no change to the passkey list can lock anybody out. Personas and federated accounts
+have no password and cannot hold passkeys.
+
+| Action                         | What it asks for                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Sign in                        | A passkey, at the management page or the authorization sign-in page                                         |
+| Register a passkey (up to ten) | The current password                                                                                        |
+| Remove a passkey               | The current password                                                                                        |
+| Change the password            | The current password, or a passkey gesture in its place                                                     |
+| Reset a forgotten password     | A passkey: the new password is typed twice, then confirmed with one gesture, which also signs the person in |
+
+Changing or resetting a password ends the account's other management-page sessions at
+every endpoint; a change keeps the session it was made from. Consents and tokens are
+untouched. A person without a passkey who has forgotten their password still needs an
+invitation link from an administrator.
+
+A passkey works only at endpoints in `local` auth mode that the account has access to.
+The relying party is derived from `SIGNET_PUBLIC_URL` exactly as for console accounts
+(see [The relying party comes from `SIGNET_PUBLIC_URL`](#the-relying-party-comes-from-signet_public_url)),
+so every tenant and the console share one RP ID. A browser may therefore offer a
+console passkey or another tenant's on an endpoint's sign-in page; the server refuses
+any credential that is not an account of this tenant with access to this endpoint, with
+the same sentence a wrong password gets. Passkeys are registered under the name
+`{username} ({tenant name})` so a person can tell them apart in the browser's list.
+
+`end_user_passkeys` and `end_user_passkey_challenges` are tenant-owned and carry
+isolation policies: a passkey reaches its tenant through its account, and a challenge
+through the endpoint it was minted at. Public keys are stored in the clear, for the
+reasons given for console passkeys. Expired challenges are removed by the expiry sweep.
+
+Every route that checks a password or verifies a passkey is rate limited as sign-in
+is, as is the unauthenticated route that mints sign-in challenges. The audit trail
+records `end-user.passkey-registered`, `end-user.passkey-removed`,
+`end-user.password-changed` and `end-user.password-recovered`; a passkey sign-in is
+`end-user.login` or `end-user.login-failed` with `method: "passkey"` in its detail.
+
+An administrator sees an account's passkeys on its page in the console, with when each
+was added and last used, and can remove one for a person who has lost the device; the
+removal is audited with the administrator as actor. Nobody but the person can register
+one. The admin API's routes are `GET /api/v1/tenants/{tenant}/users/{userId}/passkeys`
+and `DELETE /api/v1/tenants/{tenant}/users/{userId}/passkeys/{passkeyId}`. Disabling an
+account stops its passkeys signing in; deleting it removes them.
 
 ## The master key
 

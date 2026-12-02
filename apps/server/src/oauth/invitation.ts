@@ -40,13 +40,13 @@ import {
 } from "@signet/db";
 import { Hono } from "hono";
 
+import { readEndUserBody } from "./endUserBody.js";
 import { rateLimit } from "../http/rateLimit.js";
 import { requestMetadata } from "../http/requestMeta.js";
 
 import type { ServerContext, SignetEnvironment } from "../context.js";
 import type { BoundTenantScope, InvitedEndUser } from "@signet/db";
 import type { Context } from "hono";
-import type { ZodType } from "zod";
 
 /** The one answer every unusable link gets. */
 function invalidInvitation(c: Context<SignetEnvironment>) {
@@ -58,28 +58,6 @@ function invalidInvitation(c: Context<SignetEnvironment>) {
     },
     404,
   );
-}
-
-/**
- * Reads and validates a body, or answers 400 in the OAuth error shape the other
- * end-user pages read, with the first problem as the description.
- */
-async function readBody<T>(
-  c: Context<SignetEnvironment>,
-  schema: ZodType<T>,
-): Promise<T | Response> {
-  const { success, data, error } = schema.safeParse(
-    await c.req.json().catch(() => null),
-  );
-  return success
-    ? data
-    : c.json(
-        {
-          error: "invalid_request",
-          error_description: error.issues[0]?.message ?? "Invalid request",
-        },
-        400,
-      );
 }
 
 /**
@@ -116,7 +94,7 @@ async function usableInvitation(
  */
 function invitationDetailsHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
-    const body = await readBody(c, invitationDetailsSchema);
+    const body = await readEndUserBody(c, invitationDetailsSchema);
     if (body instanceof Response) {
       return body;
     }
@@ -163,7 +141,7 @@ function invitationDetailsHandler(context: ServerContext) {
  */
 function invitationAcceptHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
-    const body = await readBody(c, invitationAcceptSchema);
+    const body = await readEndUserBody(c, invitationAcceptSchema);
     if (body instanceof Response) {
       return body;
     }

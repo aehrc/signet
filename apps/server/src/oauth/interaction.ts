@@ -70,12 +70,14 @@ import { recordEndUserEvent } from "./endUserAudit.js";
 import {
   readEndUserCredentials,
   signInEndUser,
+  signInEndUserWithPasskey,
 } from "./endUserAuthentication.js";
 import { buildEvaluationContext } from "./evaluationContext.js";
 import { decideStep, interactionUrl } from "./interactionState.js";
 import { authorizeErrorRedirect } from "../http/oauthErrors.js";
 import { requestMetadata } from "../http/requestMeta.js";
 
+import type { EndUserSignIn } from "./endUserAuthentication.js";
 import type {
   ServerContext,
   ResolvedIssuerContext,
@@ -588,56 +590,92 @@ async function attachUser(
   }
 }
 
-/** Authenticates the end user against a local password or a persona. */
-export function interactionLoginHandler(context: ServerContext) {
+/** Audits a refused sign-in against the authorization session it was for. */
+type InteractionSignInFailure = (
+  detail: Record<string, unknown>,
+  user?: EndpointEndUser,
+) => Promise<void>;
+
+/** How a sign-in step checks the credential its request carries. */
+type InteractionCredentialCheck = (
+  c: Context<SignetEnvironment>,
+  issuerContext: ResolvedIssuerContext,
+  recordFailure: InteractionSignInFailure,
+) => Promise<EndUserSignIn>;
+
+/**
+ * Builds a sign-in step, around the check of one kind of credential.
+ *
+ * Everything but the check is the same for a password and a passkey: the session must
+ * be awaiting a sign-in, a refusal is audited against the session it was for, and an
+ * admitted account is attached and the interaction advanced. Written once so that a
+ * passkey cannot attach an account, or skip a step, differently from a password.
+ *
+ * @param context - The server's dependencies.
+ * @param method - What the audit trail records about the credential, beside the rest.
+ * @param check - Checks the request's credential.
+ */
+function interactionSignInHandler(
+  context: ServerContext,
+  method: Record<string, unknown>,
+  check: InteractionCredentialCheck,
+) {
   return async (c: Context<SignetEnvironment>) => {
     const issuerContext = c.get("issuer");
-    const { endpoint } = issuerContext;
     const metadata = requestMetadata(context, c);
 
-    const loaded = await loadSessionForRead(
+    const pending = await loadSessionForRead(
       c,
       context,
       issuerContext,
       metadata,
     );
-    if (loaded instanceof Response) {
-      return loaded;
+    if (pending instanceof Response) {
+      return pending;
     }
-    if (loaded.session.endUserId !== null) {
+    if (pending.session.endUserId !== null) {
       // Already authenticated. Report the current step rather than treating a
       // reloaded login page as an error.
-      return await respondWithStep(c, context, issuerContext, loaded, metadata);
+      return await respondWithStep(
+        c,
+        context,
+        issuerContext,
+        pending,
+        metadata,
+      );
     }
 
-    const body = await readEndUserCredentials(c);
-
-    const authenticated = await signInEndUser({
-      db: context.db,
-      scope: issuerContext.scope,
-      endpoint,
-      credentials: body,
-      // Named against the session, so the trail shows which authorization the failed
-      // attempt was for and not merely that someone failed to sign in.
-      recordFailure: async (reason) => {
+    // Named against the session, so the trail shows which authorization the failed
+    // attempt was for and not merely that someone failed to sign in.
+    const authenticated = await check(
+      c,
+      issuerContext,
+      async (detail, user) => {
         await recordEndUserEvent(context, issuerContext, metadata, {
           action: "end-user.login-failed",
-          target: { type: "authorization-session", id: loaded.session.id },
-          detail: { reason },
+          target: { type: "authorization-session", id: pending.session.id },
+          detail: { ...detail, ...method },
+          ...(user === undefined
+            ? {}
+            : { endUserId: user.id, displayName: user.displayName }),
         });
       },
-    });
+    );
     if (!authenticated.ok) {
       return c.json(authenticated.body, authenticated.status);
     }
     const user = authenticated.user;
 
-    await attachUser(context, issuerContext, loaded, user);
+    await attachUser(context, issuerContext, pending, user);
 
     await recordEndUserEvent(context, issuerContext, metadata, {
       action: "end-user.login",
-      target: { type: "authorization-session", id: loaded.session.id },
-      detail: { persona: user.isPersona, clientId: loaded.client.clientId },
+      target: { type: "authorization-session", id: pending.session.id },
+      detail: {
+        persona: user.isPersona,
+        clientId: pending.client.clientId,
+        ...method,
+      },
       endUserId: user.id,
       displayName: user.displayName,
     });
@@ -646,10 +684,50 @@ export function interactionLoginHandler(context: ServerContext) {
       c,
       context,
       issuerContext,
-      loaded,
+      pending,
       metadata,
     );
   };
+}
+
+/** Authenticates the end user against a local password or a persona. */
+export function interactionLoginHandler(context: ServerContext) {
+  return interactionSignInHandler(
+    context,
+    {},
+    async (c, issuerContext, recordFailure) =>
+      await signInEndUser({
+        db: context.db,
+        scope: issuerContext.scope,
+        endpoint: issuerContext.endpoint,
+        credentials: await readEndUserCredentials(c),
+        recordFailure: (reason) => recordFailure({ reason }),
+      }),
+  );
+}
+
+/**
+ * Authenticates the end user with a passkey.
+ *
+ * The body is the browser's `AuthenticationResponseJSON`, over a challenge from
+ * `POST {iss}/passkey/options`. Refused at an endpoint that does not check local
+ * passwords, and refused with the password sign-in's one sentence for every credential
+ * failure - see `signInEndUserWithPasskey`.
+ *
+ * @param context - The server's dependencies.
+ */
+export function interactionPasskeyHandler(context: ServerContext) {
+  return interactionSignInHandler(
+    context,
+    { method: "passkey" },
+    async (c, issuerContext, recordFailure) =>
+      await signInEndUserWithPasskey({
+        context,
+        issuerContext,
+        assertion: await c.req.json().catch(() => null),
+        recordFailure: (reason, user) => recordFailure({ reason }, user),
+      }),
+  );
 }
 
 /** Records the patient, and optionally the encounter, the user chose. */

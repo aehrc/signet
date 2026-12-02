@@ -70,6 +70,8 @@ const OWNER_IDENTITY_FILES: Readonly<Record<string, string>> = {
     "Migrates and creates the serving role once, before the first test file is imported. The only place in the suite that performs DDL, and it closes the connection before any test runs.",
   "packages/db/src/repositories/repositories.integration.test.ts":
     "Holds the expiry sweep's own tests. The sweep is cross-tenant by design and requires the owning identity, so this suite must connect as it explicitly - and asserts the converse, that the same sweep attempted as the serving role deletes nothing. Every other connection it makes is the serving role.",
+  "packages/db/src/repositories/endUserPasskeys.integration.test.ts":
+    "Deletes each test's tenants as the owning identity, which is cross-tenant work the serving role cannot do, and runs the expiry sweep to show it collects end users' passkey challenges - asserting the converse, that the same delete attempted as the serving role removes nothing. Every repository call under test is made as the serving role.",
   "packages/db/src/rls.enforcement.integration.test.ts":
     "Seeds two tenants' fixtures as the owning identity, so that seeding is not part of the property being asserted, and observes the owning identity being refused by the startup check - which is the credential a deployment must not give the server.",
   "packages/db/src/privileges.integration.test.ts":

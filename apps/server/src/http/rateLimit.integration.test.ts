@@ -308,6 +308,31 @@ describe.skipIf(testDatabaseUrl === undefined)("the rate limits", () => {
       expect(last).toBe(429);
     },
   );
+
+  it.each([
+    ["/passkey/options", "110"],
+    ["/manage/session/passkey", "111"],
+    ["/manage/password-recovery", "112"],
+    ["/interaction/00000000-0000-4000-8000-000000000000/passkey", "113"],
+    ["/manage/passkeys/options", "114"],
+    ["/manage/password", "115"],
+  ])("limits the passkey route %s", async (route, octet) => {
+    // Each checks a password or verifies an assertion, or mints a challenge for an
+    // unauthenticated caller, so each is somewhere online guessing would pay.
+    let last = 0;
+    for (let index = 0; index < RATE_LIMITS.signIn.limit + 1; index += 1) {
+      const response = await stack.app.request(`${issuerPath(stack)}${route}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": `203.0.113.${octet}`,
+        },
+        body: JSON.stringify({ id: "guess", password: "a-guess-here" }),
+      });
+      last = response.status;
+    }
+    expect(last).toBe(429);
+  });
 });
 
 describe.skipIf(testDatabaseUrl === undefined)(

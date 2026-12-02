@@ -28,16 +28,15 @@
  * Author: John Grimes
  */
 
-import { END_USER_PASSWORD_MIN_LENGTH } from "@signet/contracts";
 import { invitationTokenFromFragment } from "@signet/core";
-import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 
-import { passwordChoiceIssues } from "./passwordChoice.js";
+import { NewPasswordFields } from "./newPasswordFields.js";
 import { useAcceptInvitation, useInvitationDetails } from "./queries.js";
+import { usePasswordChoice } from "./usePasswordChoice.js";
 import { ApiError, describeError } from "../api/errors.js";
 import { CentredShell } from "../components/appShell.js";
-import { SubmitButton, TextField } from "../components/fields.js";
+import { SubmitButton } from "../components/fields.js";
 import {
   DetailList,
   DetailRow,
@@ -149,13 +148,7 @@ function ChoosePassword({
   error,
   onSubmit,
 }: Readonly<ChoosePasswordProps>) {
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  // Problems are shown from the first submit on, not while the first password is
-  // still being typed and the confirmation is necessarily different.
-  const [submitted, setSubmitted] = useState(false);
-
-  const issues = submitted ? passwordChoiceIssues(password, confirmation) : {};
+  const choice = usePasswordChoice();
 
   return (
     <CentredShell
@@ -179,34 +172,12 @@ function ChoosePassword({
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          setSubmitted(true);
-          if (
-            Object.keys(passwordChoiceIssues(password, confirmation)).length ===
-            0
-          ) {
-            onSubmit(password);
+          if (choice.submit()) {
+            onSubmit(choice.password);
           }
         }}
       >
-        <TextField
-          label="Password"
-          type="password"
-          value={password}
-          onChange={setPassword}
-          error={issues.password}
-          hint={`At least ${String(END_USER_PASSWORD_MIN_LENGTH)} characters.`}
-          autoComplete="new-password"
-          required
-        />
-        <TextField
-          label="Confirm password"
-          type="password"
-          value={confirmation}
-          onChange={setConfirmation}
-          error={issues.confirmation}
-          autoComplete="new-password"
-          required
-        />
+        <NewPasswordFields label="Password" choice={choice} />
         {error === null ? null : <ErrorAlert message={describeError(error)} />}
         <div>
           <SubmitButton pending={pending}>Set password</SubmitButton>

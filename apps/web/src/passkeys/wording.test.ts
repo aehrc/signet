@@ -13,7 +13,7 @@ import {
   describeCeremonyFailure,
   passkeyCountLabel,
   registrationBlockedReason,
-} from "./passkeys.js";
+} from "./wording.js";
 import { ApiError } from "../api/errors.js";
 
 /** A browser ceremony failure, which arrives as a `DOMException`-shaped error. */
@@ -67,6 +67,14 @@ describe("describeCeremonyFailure", () => {
     expect(
       describeCeremonyFailure(ceremonyError("NotAllowedError"), "sign-in"),
     ).toBe("Sign-in was not completed.");
+  });
+
+  it("reports a cancelled confirmation without calling it a sign-in", () => {
+    // A passkey standing in for the current password is not signing anybody in,
+    // and saying so would suggest the reader had been signed out.
+    expect(
+      describeCeremonyFailure(ceremonyError("NotAllowedError"), "confirmation"),
+    ).toBe("The passkey check was not completed.");
   });
 
   it("explains an authenticator that is already registered", () => {

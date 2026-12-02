@@ -49,7 +49,9 @@ import {
   isUniqueViolation,
   issueEndUserInvitation,
   listEndpointAccess,
+  listEndUserPasskeys,
   listTenantEndUsers,
+  removeEndUserPasskey,
   setEndUserDisabled,
   setEndUserPasswordHash,
   updateEndUser,
@@ -61,7 +63,7 @@ import { requireRole } from "./authentication.js";
 import { adminErrorBody, statusForAdminError } from "./errors.js";
 import { TENANT_PATH } from "./paths.js";
 import { parseBody } from "./requestBody.js";
-import { endUserView, invitationView } from "./views.js";
+import { endUserView, invitationView, passkeyView } from "./views.js";
 import { tenantUrlFor } from "../oauth/issuer.js";
 
 import type { ServerContext, SignetEnvironment } from "../context.js";
@@ -488,6 +490,61 @@ export function registerEndUserRoutes(
         action: "end-user.invitation-cancelled",
         target: { type: "end-user", id: route.userId },
         detail: { username: route.user.username },
+      });
+      return c.body(null, 204);
+    },
+  );
+
+  /**
+   * Lists an account's passkeys: what each is called, when it was added and when it
+   * was last used. Nothing about the credential itself leaves the server.
+   */
+  router.get(
+    `${TENANT_PATH}/users/:userId/passkeys`,
+    requireRole("viewer"),
+    async (c) => {
+      const route = await loadEndUserRoute(c, context);
+      if (route instanceof Response) {
+        return route;
+      }
+      const passkeys = await withTenantScope(context.db, route.scope, (bound) =>
+        listEndUserPasskeys(bound, route.userId),
+      );
+      return c.json({ passkeys: passkeys.map(passkeyView) });
+    },
+  );
+
+  /**
+   * Removes one of an account's passkeys - for a lost device, say.
+   *
+   * Recorded with the administrator as the actor, since the person whose passkey it
+   * was did not remove it. There is no route to register one: a passkey is created by
+   * its holder's authenticator, on the management page, and nobody can do that on
+   * their behalf.
+   */
+  router.delete(
+    `${TENANT_PATH}/users/:userId/passkeys/:passkeyId`,
+    requireRole("admin"),
+    async (c) => {
+      const route = await loadEndUserRoute(c, context);
+      if (route instanceof Response) {
+        return route;
+      }
+      const passkeyId = c.req.param("passkeyId") ?? "";
+      const removed = await withTenantScope(context.db, route.scope, (bound) =>
+        removeEndUserPasskey(bound, route.userId, passkeyId),
+      );
+      if (!removed) {
+        return c.json(
+          adminErrorBody("not_found", "This user has no such passkey"),
+          statusForAdminError("not_found"),
+        );
+      }
+
+      await recordAdminEvent(context, c, {
+        action: "end-user.passkey-removed",
+        target: { type: "end-user", id: route.userId },
+        detail: { passkeyId, username: route.user.username },
       });
       return c.body(null, 204);
     },
