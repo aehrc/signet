@@ -51,6 +51,7 @@ import {
   withTenantScope,
 } from "@signet/db";
 
+import { recordEndUserEvent } from "./endUserAudit.js";
 import {
   readEndUserCredentials,
   signInEndUser,
@@ -67,8 +68,9 @@ import type {
   ServerContext,
   SignetEnvironment,
 } from "../context.js";
+import type { RequestMetadata } from "../http/requestMeta.js";
 import type { IssuedToken } from "@signet/core";
-import type { AuthenticatedEndUser } from "@signet/db";
+import type { AuthenticatedEndUser, EndpointEndUser } from "@signet/db";
 import type { Context } from "hono";
 
 /**
@@ -132,8 +134,19 @@ function unauthenticated(c: Context<SignetEnvironment>) {
   );
 }
 
-/** Resolves the management session, or answers 401. */
-async function authenticate(
+/**
+ * Resolves the management session, or answers 401.
+ *
+ * Every route behind the management page's sign-in begins here, so the session is
+ * resolved one way: by the digest of the endpoint-scoped cookie, live, at this
+ * endpoint, for an account that is not disabled and still has access here.
+ *
+ * @param c - The request.
+ * @param context - The server's dependencies.
+ * @param issuerContext - The endpoint the request arrived at.
+ * @returns The session and its account, or the response to refuse with.
+ */
+export async function authenticateManageSession(
   c: Context<SignetEnvironment>,
   context: ServerContext,
   issuerContext: ResolvedIssuerContext,
@@ -156,6 +169,107 @@ async function authenticate(
 }
 
 /**
+ * Records a refused sign-in at the management page.
+ *
+ * Marked with the surface, because a failure here is someone at the management page
+ * rather than an app's authorization, and an operator reading the trail wants to know
+ * which.
+ *
+ * @param context - The server's dependencies.
+ * @param issuerContext - The endpoint the attempt was made at.
+ * @param metadata - Request metadata: address and user agent.
+ * @param detail - Why it was refused, and how.
+ * @param user - The account the credential named, when it named one.
+ */
+export async function recordManageSignInFailure(
+  context: ServerContext,
+  issuerContext: ResolvedIssuerContext,
+  metadata: RequestMetadata,
+  detail: Record<string, unknown>,
+  user?: EndpointEndUser,
+): Promise<void> {
+  await recordEndUserEvent(context, issuerContext, metadata, {
+    action: "end-user.login-failed",
+    target: {
+      type: "end-user",
+      ...(user === undefined ? {} : { id: user.id }),
+    },
+    detail: { ...detail, surface: "management" },
+    ...(user === undefined
+      ? {}
+      : { endUserId: user.id, displayName: user.displayName }),
+  });
+}
+
+/**
+ * Opens a management session for an account that has just authenticated.
+ *
+ * Writes the session row, records the sign-in, sets the endpoint-scoped cookie and
+ * answers with the account - the same tail whichever credential admitted the person,
+ * so a passkey sign-in cannot open a session that differs from a password one.
+ *
+ * @param c - The request.
+ * @param context - The server's dependencies.
+ * @param issuerContext - The endpoint the session is for.
+ * @param metadata - Request metadata: address and user agent.
+ * @param user - The account, as this endpoint sees it.
+ * @param detail - Anything about the sign-in beyond the surface and persona flag.
+ * @returns The response carrying the cookie and the account.
+ */
+export async function openManageSession(
+  c: Context<SignetEnvironment>,
+  context: ServerContext,
+  issuerContext: ResolvedIssuerContext,
+  metadata: RequestMetadata,
+  user: EndpointEndUser,
+  detail: Record<string, unknown> = {},
+): Promise<Response> {
+  const token = generateOpaqueToken();
+  await withTenantScope(context.db, issuerContext.scope, async (bound) =>
+    createEndUserSession(bound, {
+      endUserId: user.id,
+      tokenHash: await hashToken(token),
+      expiresAt: new Date(
+        context.clock().getTime() + MANAGE_SESSION_TTL_SECONDS * 1000,
+      ),
+      ip: metadata.ip ?? null,
+      userAgent: metadata.userAgent ?? null,
+    }),
+  );
+
+  await recordEndUserEvent(context, issuerContext, metadata, {
+    action: "end-user.login",
+    target: { type: "end-user", id: user.id },
+    detail: { surface: "management", persona: user.isPersona, ...detail },
+    endUserId: user.id,
+    displayName: user.displayName,
+  });
+
+  c.header(
+    "Set-Cookie",
+    manageCookie(token, issuerContext.issuer, {
+      secure: cookiesAreSecure(context.config.publicUrl),
+      maxAgeSeconds: MANAGE_SESSION_TTL_SECONDS,
+    }),
+  );
+  c.header("Cache-Control", "no-store");
+  return c.json({ user: manageUserView(user) });
+}
+
+/**
+ * The account, as every management response that names it describes it.
+ *
+ * @param user - The account, as this endpoint sees it.
+ */
+function manageUserView(user: EndpointEndUser) {
+  return {
+    displayName: user.displayName,
+    username: user.username,
+    fhirUser: user.fhirUserReference,
+  };
+}
+
+/**
  * Handles `POST {iss}/manage/session`: signs an end user in.
  *
  * The same two credentials the authorization flow accepts - a local password, or a
@@ -168,80 +282,28 @@ async function authenticate(
 export function manageSignInHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
     const issuerContext = c.get("issuer");
-    const { endpoint } = issuerContext;
     const metadata = requestMetadata(context, c);
-
-    const body = await readEndUserCredentials(c);
 
     const authenticated = await signInEndUser({
       db: context.db,
       scope: issuerContext.scope,
-      endpoint,
-      credentials: body,
-      // Marked with the surface, because a failure here is someone at the management page
-      // rather than an app's authorization, and an operator reading the trail wants to
-      // know which.
-      recordFailure: async (reason) => {
-        await context.audit.record(context.db, {
-          tenantId: issuerContext.tenant.id,
-          endpointId: endpoint.id,
-          endpointSlug: endpoint.slug,
-          actor: { type: "end-user" },
-          action: "end-user.login-failed",
-          target: { type: "end-user" },
-          detail: { reason, surface: "management" },
-          ...metadata,
-        });
-      },
+      endpoint: issuerContext.endpoint,
+      credentials: await readEndUserCredentials(c),
+      recordFailure: (reason) =>
+        recordManageSignInFailure(context, issuerContext, metadata, {
+          reason,
+        }),
     });
     if (!authenticated.ok) {
       return c.json(authenticated.body, authenticated.status);
     }
-    const user = authenticated.user;
-
-    const token = generateOpaqueToken();
-    await withTenantScope(context.db, issuerContext.scope, async (bound) =>
-      createEndUserSession(bound, {
-        endUserId: user.id,
-        tokenHash: await hashToken(token),
-        expiresAt: new Date(
-          context.clock().getTime() + MANAGE_SESSION_TTL_SECONDS * 1000,
-        ),
-        ip: metadata.ip ?? null,
-        userAgent: metadata.userAgent ?? null,
-      }),
+    return await openManageSession(
+      c,
+      context,
+      issuerContext,
+      metadata,
+      authenticated.user,
     );
-
-    await context.audit.record(context.db, {
-      tenantId: issuerContext.tenant.id,
-      endpointId: endpoint.id,
-      endpointSlug: endpoint.slug,
-      actor: {
-        type: "end-user",
-        id: user.id,
-        displayName: user.displayName,
-      },
-      action: "end-user.login",
-      target: { type: "end-user", id: user.id },
-      detail: { surface: "management", persona: user.isPersona },
-      ...metadata,
-    });
-
-    c.header(
-      "Set-Cookie",
-      manageCookie(token, issuerContext.issuer, {
-        secure: cookiesAreSecure(context.config.publicUrl),
-        maxAgeSeconds: MANAGE_SESSION_TTL_SECONDS,
-      }),
-    );
-    c.header("Cache-Control", "no-store");
-    return c.json({
-      user: {
-        displayName: user.displayName,
-        username: user.username,
-        fhirUser: user.fhirUserReference,
-      },
-    });
   };
 }
 
@@ -292,7 +354,11 @@ export function manageSignOutHandler(context: ServerContext) {
 export function manageAuthorizationsHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
     const issuerContext = c.get("issuer");
-    const authenticated = await authenticate(c, context, issuerContext);
+    const authenticated = await authenticateManageSession(
+      c,
+      context,
+      issuerContext,
+    );
     if (authenticated instanceof Response) {
       return authenticated;
     }
@@ -345,11 +411,7 @@ export function manageAuthorizationsHandler(context: ServerContext) {
     return c.json({
       // What the endpoint secures, which decides how the page phrases a scope.
       endpointKind: issuerContext.endpoint.kind,
-      user: {
-        displayName: user.displayName,
-        username: user.username,
-        fhirUser: user.fhirUserReference,
-      },
+      user: manageUserView(user),
       authorizations: view.entries,
       liveTokens: view.liveTokens,
     });
@@ -385,7 +447,11 @@ export function manageRevokeHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
     const issuerContext = c.get("issuer");
     const metadata = requestMetadata(context, c);
-    const authenticated = await authenticate(c, context, issuerContext);
+    const authenticated = await authenticateManageSession(
+      c,
+      context,
+      issuerContext,
+    );
     if (authenticated instanceof Response) {
       return authenticated;
     }

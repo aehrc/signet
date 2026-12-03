@@ -21,6 +21,7 @@
  */
 
 import type { EndpointKind } from "@signet/core";
+import type { RegistrationResponseJSON } from "@simplewebauthn/browser";
 
 /** The signed-in person, and the tenants they may act on. */
 export interface SessionView {
@@ -44,7 +45,8 @@ export interface SessionView {
 }
 
 /**
- * One registered passkey, as the management dialog lists it.
+ * One registered passkey, as a passkey list shows it: the console's own, an end
+ * user's on their management page, and an end user's on the console user page.
  *
  * Four fields, because that is all the API returns: the credential identifier and
  * the public key stay on the server. `lastUsedAt` is null for one that has been
@@ -55,6 +57,19 @@ export interface PasskeyView {
   readonly name: string;
   readonly createdAt: string;
   readonly lastUsedAt: string | null;
+}
+
+/** A passkey the browser has just created, with the name to store it under. */
+export interface PasskeyRegistration {
+  /** Null to have the server name it `Passkey N`. */
+  readonly name: string | null;
+  readonly response: RegistrationResponseJSON;
+}
+
+/** Removing a passkey, confirmed with the account's current password. */
+export interface PasskeyRemoval {
+  readonly passkeyId: string;
+  readonly password: string;
 }
 
 /** An endpoint's capability flags, keyed by the name the API uses. */

@@ -20,6 +20,8 @@
  * Author: John Grimes
  */
 
+import type { SignetEnvironment } from "../context.js";
+import type { Context } from "hono";
 import type { ZodError } from "zod";
 
 /** The codes the admin API returns. */
@@ -90,6 +92,22 @@ export function adminErrorBody(
     message,
     ...(issues === undefined || issues.length === 0 ? {} : { issues }),
   };
+}
+
+/**
+ * Answers an admin API refusal with its code's status.
+ *
+ * @param c - The Hono request context.
+ * @param code - The admin API error code, which decides the status.
+ * @param message - Operator-facing detail. Never a credential.
+ * @returns The response to answer with.
+ */
+export function refuseAdminRequest(
+  c: Context<SignetEnvironment>,
+  code: AdminErrorCode,
+  message: string,
+): Response {
+  return c.json(adminErrorBody(code, message), statusForAdminError(code));
 }
 
 /**

@@ -8,13 +8,14 @@
  *
  * Run as `node dist/index.js sweep`, which is what the Helm chart's CronJob
  * invokes. It deletes every runtime row that has passed its expiry - authorization
- * codes, sessions, consents, `jti` records, console and end-user sessions, and
- * passkey ceremony challenges - across every tenant.
+ * codes, sessions, consents, `jti` records, console and end-user sessions, and the
+ * passkey ceremony challenges of console and end-user accounts - across every
+ * tenant.
  *
  * Nothing depends on it running: every row it removes is refused on the strength
  * of its own `expires_at` rather than of its presence in the table, so the sweep
  * reclaims storage and never grants or revokes anything. What makes it worth
- * scheduling is `admin_passkey_challenges`, which grows in ordinary use rather
+ * scheduling is the two passkey challenge tables, which grow in ordinary use rather
  * than only when something goes wrong: a challenge row is written every time a
  * sign-in or registration ceremony starts, and deleted only when one completes, so
  * every browser prompt somebody dismisses leaves one behind.

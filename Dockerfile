@@ -37,7 +37,11 @@ ENV NODE_ENV=production \
     PORT=3000 \
     SIGNET_WEB_ROOT=/app/web
 
+# Security updates are applied here rather than waiting for the base image to be
+# rebuilt: a Debian fix is published before the tag picks it up, and the image scan
+# fails on a fixed vulnerability in the meantime.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 

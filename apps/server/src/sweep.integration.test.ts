@@ -25,8 +25,10 @@
 import {
   clientScopeFromRow,
   consumeAdminPasskeyChallenge,
+  consumeEndUserPasskeyChallenge,
   countAdminPasskeyChallenges,
   createAdminPasskeyChallenge,
+  createEndUserPasskeyChallenge,
   createLaunchContext,
   findAccessToken,
   findLaunchContext,
@@ -164,6 +166,38 @@ describe.skipIf(configuredOwnerUrl === undefined)("the sweep command", () => {
         "authentication",
       ),
     ).toBeDefined();
+  });
+
+  it("clears end users' passkey challenges too, at every tenant", async () => {
+    const dismissed = unique();
+    const live = unique();
+    for (const [challenge, offset] of [
+      [dismissed, -1000],
+      [live, 600_000],
+    ] as const) {
+      await withTenantScope(stack.context.db, stack.scope, (bound) =>
+        createEndUserPasskeyChallenge(bound, {
+          challenge,
+          purpose: "authentication",
+          endUserId: null,
+          expiresAt: new Date(Date.now() + offset),
+        }),
+      );
+    }
+
+    const counts = await runSweepCommand({
+      ownerUrl,
+      accessTokenGraceMs: DAY_MS,
+    });
+
+    expect(counts.endUserPasskeyChallenges).toBeGreaterThan(0);
+    const spend = (challenge: string) =>
+      withTenantScope(stack.context.db, stack.scope, (bound) =>
+        consumeEndUserPasskeyChallenge(bound, challenge, "authentication"),
+      );
+    // A ceremony still in flight survives it: the sweep removes storage, never the
+    // ability to finish something that was started.
+    expect(await spend(live)).toBeDefined();
   });
 
   it("refuses the serving role rather than reporting a clean database", async () => {

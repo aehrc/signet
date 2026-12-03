@@ -43,23 +43,14 @@ import {
 } from "@signet/db";
 
 import { readCookie, SESSION_COOKIE_NAME } from "./cookies.js";
-import { adminErrorBody, statusForAdminError } from "./errors.js";
+import { refuseAdminRequest } from "./errors.js";
 import { bearerToken } from "../http/bearer.js";
 import { issuerFor } from "../oauth/issuer.js";
 
 import type { AdminPrincipal } from "./principal.js";
 import type { ServerContext, SignetEnvironment } from "../context.js";
 import type { TenantRole } from "@signet/db";
-import type { Context, MiddlewareHandler } from "hono";
-
-/** Answers an admin API refusal. */
-function refuse(
-  c: Context<SignetEnvironment>,
-  code: Parameters<typeof adminErrorBody>[0],
-  message: string,
-) {
-  return c.json(adminErrorBody(code, message), statusForAdminError(code));
-}
+import type { MiddlewareHandler } from "hono";
 
 /**
  * Resolves the presented credential into a principal, or answers 401.
@@ -83,7 +74,7 @@ export function withAdminPrincipal(
         context.clock(),
       );
       if (authenticated === undefined) {
-        return refuse(
+        return refuseAdminRequest(
           c,
           "unauthenticated",
           "That personal access token is not valid",
@@ -107,7 +98,11 @@ export function withAdminPrincipal(
 
     const cookie = readCookie(c.req.header("cookie"), SESSION_COOKIE_NAME);
     if (cookie === undefined) {
-      return refuse(c, "unauthenticated", "Sign in to use the admin API");
+      return refuseAdminRequest(
+        c,
+        "unauthenticated",
+        "Sign in to use the admin API",
+      );
     }
 
     const sessionTokenHash = await hashToken(cookie);
@@ -117,7 +112,11 @@ export function withAdminPrincipal(
       context.clock(),
     );
     if (session === undefined) {
-      return refuse(c, "unauthenticated", "That session has expired");
+      return refuseAdminRequest(
+        c,
+        "unauthenticated",
+        "That session has expired",
+      );
     }
 
     c.set("principal", {
@@ -152,7 +151,7 @@ export function withAdminTenant(
 
     if (principal.kind === "api-token") {
       if (principal.scope.tenantSlug !== tenantSlug) {
-        return refuse(c, "not_found", "No such tenant");
+        return refuseAdminRequest(c, "not_found", "No such tenant");
       }
       c.set("tenant", { scope: principal.scope, role: principal.role });
       await next();
@@ -165,7 +164,7 @@ export function withAdminTenant(
       principal.user.id,
     );
     if (member === undefined) {
-      return refuse(c, "not_found", "No such tenant");
+      return refuseAdminRequest(c, "not_found", "No such tenant");
     }
 
     c.set("tenant", member);
@@ -194,7 +193,7 @@ export function withAdminEndpoint(
       getEndpointBySlug(bound, endpointSlug),
     );
     if (endpoint === undefined) {
-      return refuse(c, "not_found", "No such endpoint");
+      return refuseAdminRequest(c, "not_found", "No such endpoint");
     }
 
     const issuer = issuerFor(
@@ -229,7 +228,7 @@ export function requireRole(
   return async (c, next) => {
     const { role } = c.get("tenant");
     if (!roleAtLeast(role, minimum)) {
-      return refuse(
+      return refuseAdminRequest(
         c,
         "forbidden",
         `This operation requires the ${minimum} role; you hold ${role}`,

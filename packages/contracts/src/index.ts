@@ -8,6 +8,7 @@
  */
 
 export * from "./admin/index.js";
+export * from "./endUserCredentials.js";
 export * from "./interaction.js";
 export * from "./invitation.js";
 export * from "./launchContext.js";

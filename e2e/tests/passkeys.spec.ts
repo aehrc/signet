@@ -29,10 +29,11 @@
 
 import { expect, test } from "@playwright/test";
 
+import { attachAuthenticator } from "../support/authenticator.js";
 import { openPasskeyDialog } from "../support/console.js";
 import { SEED, SIGNET } from "../support/stack.js";
 
-import type { CDPSession, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /** No stored session: this file signs itself in. */
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -47,35 +48,6 @@ test.use({ storageState: { cookies: [], origins: [] } });
  */
 function uniquePasskeyName(prefix: string): string {
   return `${prefix} ${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
-}
-
-/**
- * Attaches a virtual authenticator to the page.
- *
- * Internal transport, user-verifying and resident-key capable, which is what a
- * platform authenticator with a fingerprint reader is - the configuration the server
- * demands in its options and the one a person would actually use.
- *
- * `automaticPresenceSimulation` makes the authenticator answer the prompt itself; a
- * headless browser has nobody to press the button.
- *
- * @param page - The page whose browser context should hold the authenticator.
- * @returns The CDP session, so the test can detach it afterwards.
- */
-async function attachAuthenticator(page: Page): Promise<CDPSession> {
-  const session = await page.context().newCDPSession(page);
-  await session.send("WebAuthn.enable");
-  await session.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  return session;
 }
 
 /** Signs in with the password, which is how every one of these tests starts. */

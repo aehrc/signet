@@ -57,6 +57,8 @@ const EXPECTED_TABLES = [
   "consents",
   "end_user_endpoints",
   "end_user_invitations",
+  "end_user_passkey_challenges",
+  "end_user_passkeys",
   "end_user_sessions",
   "end_users",
   "endpoint_keys",
@@ -380,6 +382,15 @@ describe("deletion behaviour", () => {
     // End users and their invitations belong to the tenant, not to an endpoint.
     expect(onDeleteFor("end_users", "tenant_id")).toBe("cascade");
     expect(onDeleteFor("end_user_invitations", "tenant_id")).toBe("cascade");
+    // An account's passkeys and challenges go with it, and a challenge with the
+    // endpoint it was minted at.
+    expect(onDeleteFor("end_user_passkeys", "end_user_id")).toBe("cascade");
+    expect(onDeleteFor("end_user_passkey_challenges", "end_user_id")).toBe(
+      "cascade",
+    );
+    expect(onDeleteFor("end_user_passkey_challenges", "endpoint_id")).toBe(
+      "cascade",
+    );
   });
 
   it("never lets an admin user deletion take history with it", () => {

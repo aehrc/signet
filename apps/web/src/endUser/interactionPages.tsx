@@ -40,7 +40,11 @@ import {
 import { issuerBase } from "./api.js";
 import { ChoiceList } from "./choiceList.js";
 import { LoginMessage } from "./loginMessage.js";
-import { useAdvanceInteraction, useInteractionState } from "./queries.js";
+import {
+  useAdvanceInteraction,
+  useInteractionState,
+  usePasskeyLogin,
+} from "./queries.js";
 import { describeScopes, includesWrites } from "./scopeDescriptions.js";
 import { ScopeMarker } from "./scopeMarker.js";
 import { nextStepPath } from "./steps.js";
@@ -49,6 +53,7 @@ import { CentredShell } from "../components/appShell.js";
 import { SubmitButton, TextField } from "../components/fields.js";
 import { ErrorAlert, InfoAlert, Loading } from "../components/layout.js";
 import { withoutBlanks } from "../forms/lists.js";
+import { PasskeySignInButton } from "../passkeys/passkeySignInButton.js";
 
 import type { InteractionState } from "./api.js";
 import type { ReactNode } from "react";
@@ -240,6 +245,60 @@ function FederationPrompt({
   );
 }
 
+interface LocalSignInProps {
+  readonly route: InteractionRoute;
+  /**
+   * Whether the endpoint signs people in with its own accounts, rather than with
+   * personas alone - the only case where a passkey or a management page exists.
+   */
+  readonly local: boolean;
+  /** The password form. */
+  readonly children: ReactNode;
+}
+
+/**
+ * The password form, and - at an endpoint with local accounts - the passkey
+ * alternative and the way to the management page.
+ *
+ * The management link opens in a new tab: following it in this one would abandon the
+ * authorization the app is waiting on, and the person may only want to change their
+ * password before carrying on here.
+ */
+function LocalSignIn({ route, local, children }: Readonly<LocalSignInProps>) {
+  const passkeyLogin = usePasskeyLogin(
+    route.tenant,
+    route.endpoint,
+    route.session,
+  );
+
+  if (!local) {
+    return children;
+  }
+
+  return (
+    <>
+      {children}
+      <PasskeySignInButton
+        pending={passkeyLogin.isPending}
+        failure={passkeyLogin.error}
+        onStart={() => {
+          passkeyLogin.mutate();
+        }}
+      />
+      <p className="text-center text-sm max-sm:text-base">
+        <a
+          className="link link-hover inline-flex items-center max-sm:min-h-11"
+          href={`${issuerBase(route.tenant, route.endpoint)}/manage`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Manage your account
+        </a>
+      </p>
+    </>
+  );
+}
+
 /** The page `/authorize` sends the browser to. */
 export function LoginPage() {
   const route = useInteractionRoute();
@@ -269,35 +328,37 @@ export function LoginPage() {
       {state?.authMode === "oidc" ? (
         <FederationPrompt route={route} name={state.federation?.name ?? null} />
       ) : (
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            advance.mutate({
-              kind: "login",
-              credentials: { username, password },
-            });
-          }}
-        >
-          <TextField
-            label="Username"
-            value={username}
-            onChange={setUsername}
-            autoComplete="username"
-            required
-          />
-          <TextField
-            label="Password"
-            type="password"
-            value={password}
-            onChange={setPassword}
-            autoComplete="current-password"
-            required
-          />
-          <div>
-            <SubmitButton pending={advance.isPending}>Sign in</SubmitButton>
-          </div>
-        </form>
+        <LocalSignIn route={route} local={state?.authMode === "local"}>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              advance.mutate({
+                kind: "login",
+                credentials: { username, password },
+              });
+            }}
+          >
+            <TextField
+              label="Username"
+              value={username}
+              onChange={setUsername}
+              autoComplete="username"
+              required
+            />
+            <TextField
+              label="Password"
+              type="password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+              required
+            />
+            <div>
+              <SubmitButton pending={advance.isPending}>Sign in</SubmitButton>
+            </div>
+          </form>
+        </LocalSignIn>
       )}
 
       {state === undefined ? null : (

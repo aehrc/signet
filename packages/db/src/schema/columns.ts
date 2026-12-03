@@ -7,7 +7,7 @@
  * Author: John Grimes
  */
 
-import { foreignKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, foreignKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { adminUsers } from "./tenancy.js";
 
@@ -142,6 +142,71 @@ export function sessionLifecycle() {
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     ip: text("ip"),
     userAgent: text("user_agent"),
+  };
+}
+
+/**
+ * The columns a registered WebAuthn credential carries, whoever holds it.
+ *
+ * Shared by `admin_passkeys` and `end_user_passkeys`, which hang off different kinds
+ * of account and are isolated differently, but store the same thing: what an
+ * authenticator reported at registration, and what Signet has accepted from it since.
+ * The owner's column is each table's own.
+ *
+ * None of these is a secret. `public_key` is stored in the clear, deliberately: the
+ * hash-or-encrypt rule is about secrets, holding a public key grants nothing, the
+ * private half never leaves the authenticator, hashing would make verification
+ * impossible, and encrypting would spend the master key on material that is not
+ * secret. Text rather than `bytea` for the reason `endpoint_keys.private_jwk_encrypted`
+ * is: a logical dump stays human-transportable.
+ */
+export function passkeyCredential() {
+  return {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /**
+     * The credential's WebAuthn identifier, base64url as the browser reports it.
+     *
+     * Unique across the whole table rather than per account: a credential belongs
+     * to exactly one identity, and sign-in resolves the identity *from* it, so two
+     * accounts claiming one credential would make that resolution ambiguous.
+     */
+    credentialId: text("credential_id").notNull(),
+    /** The COSE public key, base64url. See the factory's own documentation. */
+    publicKey: text("public_key").notNull(),
+    /**
+     * The last signature counter accepted from this authenticator.
+     *
+     * Stays zero for the authenticators that do not count, which is most platform
+     * ones. See `counterAccepted` in `@signet/core` for what a non-zero value then
+     * obliges.
+     */
+    counter: bigint("counter", { mode: "number" }).notNull().default(0),
+    /** Transport hints from registration, echoed back to the browser at sign-in. */
+    transports: text("transports").array().notNull().default([]),
+    /** User-supplied or defaulted label. The only thing that tells two apart. */
+    name: text("name").notNull(),
+    ...createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  };
+}
+
+/**
+ * The columns an outstanding WebAuthn ceremony challenge carries.
+ *
+ * A row rather than a signed value or a process-local map, because the requirement is
+ * single use and only a row that is deleted on consumption gives that across restarts
+ * and replicas. Shared by the console's challenges and end users'; who a challenge is
+ * bound to, and where, is each table's own.
+ */
+export function passkeyChallenge() {
+  return {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The random value the ceremony signs over, base64url. */
+    challenge: text("challenge").notNull(),
+    /** The ceremony it was minted for; a challenge is valid for no other. */
+    purpose: text("purpose").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ...createdAt(),
   };
 }
 

@@ -18,25 +18,44 @@
  * Author: John Grimes
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { startAuthentication } from "@simplewebauthn/browser";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
+import { passwordChangeBody } from "./accountSecurity.js";
 import {
   acceptInvitation,
+  beginAccountPasskeyRegistration,
+  changePassword,
+  completeAccountPasskeyRegistration,
   manageSignIn,
+  manageSignInWithPasskey,
   manageSignOut,
+  readAccount,
   readAuthorizations,
   readBranding,
   readInteraction,
   readInvitation,
   readPortal,
+  recoverPassword,
+  removeAccountPasskey,
+  requestPasskeySignInOptions,
+  requestPasswordChangePasskeyOptions,
   revokeAuthorization,
   submitConsent,
   submitContext,
   submitLogin,
+  submitPasskeyLogin,
 } from "./api.js";
 
 import type { LoginCredentials } from "./api.js";
+import type { PasskeyRegistration, PasskeyRemoval } from "../api/types.js";
 import type { TenantBranding } from "@signet/core";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 
 /** The query key of a tenant's branding, which the console's uploads invalidate. */
 export function brandingKey(tenant: string) {
@@ -66,6 +85,55 @@ export function useTenantBranding(
   return query.isPending ? undefined : (query.data ?? null);
 }
 
+/** The query key of an authorization's current step. */
+function interactionKey(tenant: string, endpoint: string, session: string) {
+  return ["interaction", tenant, endpoint, session] as const;
+}
+
+/** The query key of what the signed-in person has granted on an endpoint. */
+function authorizationsKey(tenant: string, endpoint: string) {
+  return ["authorizations", tenant, endpoint] as const;
+}
+
+/** The query key of the signed-in person's account, as the management page reads it. */
+function accountKey(tenant: string, endpoint: string) {
+  return ["account", tenant, endpoint] as const;
+}
+
+/**
+ * Refreshes everything the management page read for whoever is signed in.
+ *
+ * After a sign-in of any kind - password, passkey, or a recovered password - the page
+ * must be read again as the person who is now signed in.
+ */
+async function refreshManagement(
+  client: QueryClient,
+  tenant: string,
+  endpoint: string,
+): Promise<void> {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: authorizationsKey(tenant, endpoint) }),
+    client.invalidateQueries({ queryKey: accountKey(tenant, endpoint) }),
+  ]);
+}
+
+/**
+ * Runs an unauthenticated passkey ceremony at the endpoint: fetches the options, and
+ * has the browser ask the person to verify themselves.
+ *
+ * @param tenant - The tenant's slug.
+ * @param endpoint - The endpoint's slug.
+ * @returns The assertion to post to whichever route is signing the person in.
+ */
+async function passkeySignInAssertion(
+  tenant: string,
+  endpoint: string,
+): Promise<AuthenticationResponseJSON> {
+  return await startAuthentication({
+    optionsJSON: await requestPasskeySignInOptions(tenant, endpoint),
+  });
+}
+
 /** Reads the current step of an authorization. */
 export function useInteractionState(
   tenant: string,
@@ -73,7 +141,7 @@ export function useInteractionState(
   session: string,
 ) {
   return useQuery({
-    queryKey: ["interaction", tenant, endpoint, session],
+    queryKey: interactionKey(tenant, endpoint, session),
     queryFn: async () => await readInteraction(tenant, endpoint, session),
     retry: false,
     // Every post returns the next step and seeds this, so there is nothing to gain
@@ -119,7 +187,35 @@ export function useAdvanceInteraction(
       return await submitConsent(tenant, endpoint, session, step.approve);
     },
     onSuccess: (next) => {
-      client.setQueryData(["interaction", tenant, endpoint, session], next);
+      client.setQueryData(interactionKey(tenant, endpoint, session), next);
+    },
+  });
+}
+
+/**
+ * Signs in to an authorization with a passkey: both halves of the ceremony, as one
+ * action.
+ *
+ * Its own mutation rather than a fourth kind of {@link useAdvanceInteraction}, so the
+ * page can word a dismissed browser prompt apart from a refused password. Like the
+ * other posts, the step it returns seeds the interaction.
+ */
+export function usePasskeyLogin(
+  tenant: string,
+  endpoint: string,
+  session: string,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      await submitPasskeyLogin(
+        tenant,
+        endpoint,
+        session,
+        await passkeySignInAssertion(tenant, endpoint),
+      ),
+    onSuccess: (next) => {
+      client.setQueryData(interactionKey(tenant, endpoint, session), next);
     },
   });
 }
@@ -127,7 +223,7 @@ export function useAdvanceInteraction(
 /** Reads what an end user has granted on this endpoint. */
 export function useAuthorizations(tenant: string, endpoint: string) {
   return useQuery({
-    queryKey: ["authorizations", tenant, endpoint],
+    queryKey: authorizationsKey(tenant, endpoint),
     queryFn: async () => await readAuthorizations(tenant, endpoint),
     retry: false,
     refetchOnWindowFocus: false,
@@ -141,9 +237,57 @@ export function useManageSignIn(tenant: string, endpoint: string) {
     mutationFn: async (credentials: LoginCredentials) =>
       await manageSignIn(tenant, endpoint, credentials),
     onSuccess: async () => {
-      await client.invalidateQueries({
-        queryKey: ["authorizations", tenant, endpoint],
-      });
+      await refreshManagement(client, tenant, endpoint);
+    },
+  });
+}
+
+/** Signs an end user in to the management page with a passkey. */
+export function useManagePasskeySignIn(tenant: string, endpoint: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      await manageSignInWithPasskey(
+        tenant,
+        endpoint,
+        await passkeySignInAssertion(tenant, endpoint),
+      ),
+    onSuccess: async () => {
+      await refreshManagement(client, tenant, endpoint);
+    },
+  });
+}
+
+/**
+ * Sets a forgotten password, proven by a passkey gesture, and signs the person in.
+ *
+ * The browser prompt is raised only once the new password has been chosen, so the one
+ * gesture both proves who the person is and completes the recovery.
+ *
+ * `onRecovered` is called from the mutation's own success handler, before the page's
+ * queries are refreshed, rather than passed to `mutate`. The refresh is what replaces
+ * the recovery form with the signed-in page, and React Query skips a `mutate`
+ * callback whose component has unmounted - so a callback given there would never run.
+ *
+ * @param tenant - The tenant's slug.
+ * @param endpoint - The endpoint's slug.
+ * @param onRecovered - Called once the new password is set and the session open.
+ */
+export function useRecoverPassword(
+  tenant: string,
+  endpoint: string,
+  onRecovered: () => void,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (password: string) =>
+      await recoverPassword(tenant, endpoint, {
+        password,
+        assertion: await passkeySignInAssertion(tenant, endpoint),
+      }),
+    onSuccess: async () => {
+      onRecovered();
+      await refreshManagement(client, tenant, endpoint);
     },
   });
 }
@@ -158,7 +302,8 @@ export function useManageSignOut(tenant: string, endpoint: string) {
     onSuccess: () => {
       // Removed rather than invalidated: an invalidation would refetch, and the
       // refetch would 401 and briefly render an error where a sign-in form belongs.
-      client.removeQueries({ queryKey: ["authorizations", tenant, endpoint] });
+      client.removeQueries({ queryKey: authorizationsKey(tenant, endpoint) });
+      client.removeQueries({ queryKey: accountKey(tenant, endpoint) });
     },
   });
 }
@@ -173,8 +318,102 @@ export function useRevokeAuthorization(tenant: string, endpoint: string) {
       // On settled rather than on success: if the revocation failed, the list must
       // still be reloaded, because what it shows would otherwise be a guess.
       await client.invalidateQueries({
-        queryKey: ["authorizations", tenant, endpoint],
+        queryKey: authorizationsKey(tenant, endpoint),
       });
+    },
+  });
+}
+
+/** Reads the signed-in person's account: who they are, and their passkeys. */
+export function useAccount(tenant: string, endpoint: string) {
+  return useQuery({
+    queryKey: accountKey(tenant, endpoint),
+    queryFn: async () => await readAccount(tenant, endpoint),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Begins registering a passkey, confirming the current password.
+ *
+ * A mutation rather than a query: it writes a challenge, and it must happen when the
+ * person presses the button rather than when a component mounts.
+ */
+export function useAccountPasskeyOptions(tenant: string, endpoint: string) {
+  return useMutation({
+    mutationFn: async (password: string) =>
+      await beginAccountPasskeyRegistration(tenant, endpoint, password),
+  });
+}
+
+/** Stores the passkey the browser has just created. */
+export function useAddAccountPasskey(tenant: string, endpoint: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (registration: PasskeyRegistration) =>
+      await completeAccountPasskeyRegistration(tenant, endpoint, registration),
+    onSuccess: async () => {
+      await client.invalidateQueries({
+        queryKey: accountKey(tenant, endpoint),
+      });
+    },
+  });
+}
+
+/** Removes one of the signed-in person's passkeys, confirming the current password. */
+export function useRemoveAccountPasskey(tenant: string, endpoint: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (removal: PasskeyRemoval) => {
+      await removeAccountPasskey(tenant, endpoint, removal);
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({
+        queryKey: accountKey(tenant, endpoint),
+      });
+    },
+  });
+}
+
+/**
+ * Changes the signed-in person's password, confirmed by the current one or by a
+ * passkey gesture in its place.
+ *
+ * For a passkey, the options are fetched and the browser prompt raised inside the
+ * mutation, so the form shows one pending state from the press to the answer.
+ */
+export function useChangePassword(tenant: string, endpoint: string) {
+  return useMutation({
+    mutationFn: async (
+      change:
+        | {
+            readonly password: string;
+            readonly method: "password";
+            readonly currentPassword: string;
+          }
+        | { readonly password: string; readonly method: "passkey" },
+    ) => {
+      const credential =
+        change.method === "password"
+          ? {
+              kind: "password" as const,
+              currentPassword: change.currentPassword,
+            }
+          : {
+              kind: "passkey" as const,
+              assertion: await startAuthentication({
+                optionsJSON: await requestPasswordChangePasskeyOptions(
+                  tenant,
+                  endpoint,
+                ),
+              }),
+            };
+      await changePassword(
+        tenant,
+        endpoint,
+        passwordChangeBody(change.password, credential),
+      );
     },
   });
 }

@@ -421,7 +421,7 @@ test.describe("end-user surfaces", () => {
     await expectUsableOnAPhone(page);
     await page.getByLabel("Username").fill(SEED.username);
     await page.getByLabel("Password").fill(SEED.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     // The grant the journey above just created, with its withdrawal control.
     await expect(

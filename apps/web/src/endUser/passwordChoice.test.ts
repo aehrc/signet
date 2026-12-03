@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { passwordChoiceIssues } from "./passwordChoice.js";
+import { choiceIsAcceptable, passwordChoiceIssues } from "./passwordChoice.js";
 
 describe("passwordChoiceIssues", () => {
   it("accepts a long enough password typed the same way twice", () => {
@@ -37,5 +37,19 @@ describe("passwordChoiceIssues", () => {
       password: "Use at least 8 characters.",
       confirmation: "The two passwords are not the same.",
     });
+  });
+});
+
+describe("choiceIsAcceptable", () => {
+  it("accepts a choice with no issues", () => {
+    expect(choiceIsAcceptable("correct horse", "correct horse")).toBe(true);
+  });
+
+  it("refuses a choice that is too short", () => {
+    expect(choiceIsAcceptable("short", "short")).toBe(false);
+  });
+
+  it("refuses a choice whose confirmation differs", () => {
+    expect(choiceIsAcceptable("correct horse", "correct hose")).toBe(false);
   });
 });

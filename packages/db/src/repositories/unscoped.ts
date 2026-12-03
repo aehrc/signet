@@ -110,6 +110,7 @@ export const SWEEP_FUNCTIONS: readonly string[] = [
   "repositories/consents.deleteExpiredConsents",
   "repositories/endUserSessions.deleteExpiredEndUserSessions",
   "repositories/endUserInvitations.deleteExpiredEndUserInvitations",
+  "repositories/endUserPasskeys.deleteExpiredEndUserPasskeyChallenges",
   "repositories/jtiReplay.deleteExpiredJtis",
   "repositories/launchContexts.deleteExpiredLaunchContexts",
   "repositories/refreshTokens.deleteExpiredRefreshTokens",

@@ -68,6 +68,10 @@ const REQUIRED_ACTIONS: readonly AuditAction[] = [
   "end-user.invitation-accepted",
   "end-user.access-granted",
   "end-user.access-revoked",
+  "end-user.passkey-registered",
+  "end-user.passkey-removed",
+  "end-user.password-changed",
+  "end-user.password-recovered",
 ];
 
 describe("the audit action vocabulary", () => {

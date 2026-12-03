@@ -19,3 +19,13 @@ export {
   type PasskeySignInFacts,
   type PasskeySignInRefusal,
 } from "./policy.js";
+export {
+  CREDENTIAL_MANAGEMENT_REFUSAL_MESSAGES,
+  credentialManagementRefusal,
+  endpointOffersPasskeys,
+  passwordChangeProof,
+  type CredentialManagementFacts,
+  type CredentialManagementRefusal,
+  type PasswordChangeEvidence,
+  type PasswordChangeProof,
+} from "./selfService.js";

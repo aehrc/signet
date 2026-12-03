@@ -26,6 +26,7 @@ const COUNTS: SweepCounts = {
   endUserSessions: 0,
   endUserInvitations: 0,
   passkeyChallenges: 11,
+  endUserPasskeyChallenges: 0,
   lapsedVouchedClients: 0,
 };
 

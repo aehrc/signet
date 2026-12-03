@@ -23,7 +23,7 @@
  * Author: John Grimes
  */
 
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import { firstRow, requireRow } from "./rows.js";
 import { executorFor } from "./scope.js";
@@ -140,14 +140,21 @@ export async function revokeEndUserSession(
  * tenant.
  *
  * Used when an account's password is replaced: whoever held the old password may hold
- * a session at any endpoint the account has access to.
+ * a session at any endpoint the account has access to. A person changing their own
+ * password keeps the session they changed it from, which `keepSessionId` names; every
+ * other session goes, including the account's others at the same endpoint.
  *
+ * @param scope - The tenant the account belongs to.
+ * @param endUserId - Whose sessions to revoke.
+ * @param now - The instant to stamp. Defaults to the database's own clock.
+ * @param keepSessionId - A session to leave live, when the caller is holding it.
  * @returns How many sessions were revoked.
  */
 export async function revokeEndUserSessionsFor(
   scope: BoundTenantScope,
   endUserId: string,
   now?: Date,
+  keepSessionId?: string,
 ): Promise<number> {
   const rows = await executorFor(scope)
     .update(endUserSessions)
@@ -156,6 +163,9 @@ export async function revokeEndUserSessionsFor(
       and(
         eq(endUserSessions.endUserId, endUserId),
         isNull(endUserSessions.revokedAt),
+        keepSessionId === undefined
+          ? undefined
+          : ne(endUserSessions.id, keepSessionId),
         inArray(
           endUserSessions.endpointId,
           executorFor(scope)

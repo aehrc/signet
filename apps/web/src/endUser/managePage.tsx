@@ -17,6 +17,9 @@
  * Withdrawn entries stay on the list, marked. Removing them would look, to somebody who
  * had just withdrawn access, like the record had been lost rather than ended.
  *
+ * Below the apps is the Account security section - passkeys and the password - which
+ * is about the account rather than this endpoint, and says so.
+ *
  * The page is linked from apps, so it is read on a phone as often as anywhere. The
  * `max-sm:` classes are that half of the layout: the two `btn-sm` controls - sign out,
  * and the withdrawal that is the whole point of the page - are 32px tall on the
@@ -30,9 +33,10 @@ import { useState } from "react";
 import { useParams } from "react-router";
 
 import { describeEntry } from "./accessWording.js";
+import { AccountSecurity } from "./accountSecurityPanel.js";
+import { ManageSignIn } from "./manageSignIn.js";
 import {
   useAuthorizations,
-  useManageSignIn,
   useManageSignOut,
   useRevokeAuthorization,
 } from "./queries.js";
@@ -41,7 +45,6 @@ import { ScopeMarker } from "./scopeMarker.js";
 import { describeError, isUnauthenticated } from "../api/errors.js";
 import { CentredShell } from "../components/appShell.js";
 import { BrandMark } from "../components/brandMark.js";
-import { SubmitButton, TextField } from "../components/fields.js";
 import {
   EmptyState,
   ErrorAlert,
@@ -81,6 +84,9 @@ function Authorizations({
   const view = useAuthorizations(tenant, endpoint);
   const signOut = useManageSignOut(tenant, endpoint);
   const revoke = useRevokeAuthorization(tenant, endpoint);
+  // Held here rather than in the sign-in form, which unmounts the moment the
+  // recovery signs the person in - and the confirmation belongs on what follows.
+  const [recovered, setRecovered] = useState(false);
 
   if (view.isPending) {
     return (
@@ -92,7 +98,15 @@ function Authorizations({
 
   // Not an error: this is how arriving without a session looks.
   if (isUnauthenticated(view.error)) {
-    return <SignInPanel tenant={tenant} endpoint={endpoint} />;
+    return (
+      <ManageSignIn
+        tenant={tenant}
+        endpoint={endpoint}
+        onRecovered={() => {
+          setRecovered(true);
+        }}
+      />
+    );
   }
 
   if (view.isError || view.data === undefined) {
@@ -125,6 +139,7 @@ function Authorizations({
             className="btn btn-ghost btn-sm max-sm:min-h-11 max-sm:text-base"
             disabled={signOut.isPending}
             onClick={() => {
+              setRecovered(false);
               signOut.mutate();
             }}
           >
@@ -132,6 +147,15 @@ function Authorizations({
           </button>
         </header>
 
+        {recovered ? (
+          <InfoAlert>
+            Your new password is set, and you are signed in. Anywhere else you
+            were signed in to this page has been signed out.
+          </InfoAlert>
+        ) : null}
+        {signOut.isError ? (
+          <ErrorAlert message={describeError(signOut.error)} />
+        ) : null}
         {revoke.isError ? (
           <ErrorAlert message={describeError(revoke.error)} />
         ) : null}
@@ -200,54 +224,9 @@ function Authorizations({
             immediately.
           </InfoAlert>
         ) : null}
+
+        <AccountSecurity tenant={tenant} endpoint={endpoint} />
       </div>
     </div>
-  );
-}
-
-/** Signing in to the management page. */
-function SignInPanel({
-  tenant,
-  endpoint,
-}: Readonly<{ readonly tenant: string; readonly endpoint: string }>) {
-  const signIn = useManageSignIn(tenant, endpoint);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-
-  return (
-    <CentredShell
-      title="Your app access"
-      subtitle="Sign in to see which apps can use your record, and to withdraw any of them."
-    >
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          signIn.mutate({ username, password });
-        }}
-      >
-        <TextField
-          label="Username"
-          value={username}
-          onChange={setUsername}
-          autoComplete="username"
-          required
-        />
-        <TextField
-          label="Password"
-          type="password"
-          value={password}
-          onChange={setPassword}
-          autoComplete="current-password"
-          required
-        />
-        {signIn.error === null ? null : (
-          <ErrorAlert message={describeError(signIn.error)} />
-        )}
-        <div>
-          <SubmitButton pending={signIn.isPending}>Sign in</SubmitButton>
-        </div>
-      </form>
-    </CentredShell>
   );
 }
