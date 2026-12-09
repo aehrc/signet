@@ -21,6 +21,10 @@
  * record of what was asked for, so narrowing a scope or correcting a redirect URI at
  * approval time leaves the difference visible.
  *
+ * A client's default scopes are checked against the allowlist it will have after
+ * the write, so neither editing the defaults nor narrowing the allowlist can leave
+ * a default that every request relying on it would be refused for.
+ *
  * Author: John Grimes
  */
 
@@ -30,6 +34,7 @@ import {
   clientRequestDecisionSchema,
   clientSecretRotationSchema,
 } from "@signet/contracts";
+import { defaultScopeIssues } from "@signet/core";
 import {
   approveClientRequest,
   clientScopeFromRow,
@@ -66,8 +71,14 @@ import { clientRequestView, clientView } from "./views.js";
 
 import type { AdminEndpointContext } from "../context.js";
 import type { ServerContext, SignetEnvironment } from "../context.js";
-import type { ClientCreate } from "@signet/contracts";
-import type { ClientInput, DecisionInput, DecisionRefusal } from "@signet/db";
+import type { ClientCreate, ClientPatch } from "@signet/contracts";
+import type { EndpointKind } from "@signet/core";
+import type {
+  Client,
+  ClientInput,
+  DecisionInput,
+  DecisionRefusal,
+} from "@signet/db";
 import type { Context, Hono } from "hono";
 
 /** The review states a registration request can be filtered by. */
@@ -103,6 +114,43 @@ function refuseDecision(
           "Somebody has already reviewed this request",
         ),
         statusForAdminError("conflict"),
+      );
+}
+
+/**
+ * Answers a client body that does not fit the endpoint with a 400.
+ *
+ * @param c - The Hono request context.
+ * @param kind - The endpoint's kind.
+ * @param body - The validated create or patch body.
+ * @param current - The client being edited; absent on creation, where a field the
+ *   body leaves out is empty.
+ * @returns The 400 to answer with, or undefined when the body fits.
+ */
+function refuseUnfitClient(
+  c: Context<SignetEnvironment>,
+  kind: EndpointKind,
+  body: Pick<ClientPatch, "launchUri" | "allowedScopes" | "defaultScopes">,
+  current?: Pick<Client, "allowedScopes" | "defaultScopes">,
+): Response | undefined {
+  const unfit = refuseOauthClient(c, oauthClientIssues(kind, body));
+  if (unfit !== undefined) {
+    return unfit;
+  }
+  const issues = defaultScopeIssues(
+    kind,
+    body.allowedScopes ?? current?.allowedScopes ?? [],
+    body.defaultScopes ?? current?.defaultScopes ?? [],
+  );
+  return issues.length === 0
+    ? undefined
+    : c.json(
+        adminErrorBody(
+          "invalid_request",
+          "These default scopes cannot be saved",
+          issues,
+        ),
+        statusForAdminError("invalid_request"),
       );
 }
 
@@ -166,6 +214,7 @@ async function prepareClient(body: ClientCreate): Promise<PreparedClient> {
       ...(body.launchUri === undefined ? {} : { launchUri: body.launchUri }),
       grantTypes: body.grantTypes ?? ["authorization_code"],
       allowedScopes: body.allowedScopes ?? [],
+      defaultScopes: body.defaultScopes ?? [],
       // Active on creation, because an administrator creating a client through the
       // console has already made the decision `pending` exists to defer. The
       // self-serve queue is where `pending` belongs.
@@ -238,10 +287,7 @@ export function registerClientRoutes(
           statusForAdminError("invalid_request"),
         );
       }
-      const unfit = refuseOauthClient(
-        c,
-        oauthClientIssues(endpoint.kind, body),
-      );
+      const unfit = refuseUnfitClient(c, endpoint.kind, body);
       if (unfit !== undefined) {
         return unfit;
       }
@@ -279,6 +325,7 @@ export function registerClientRoutes(
           clientType: client.clientType,
           grantTypes: client.grantTypes,
           allowedScopes: client.allowedScopes,
+          defaultScopes: client.defaultScopes,
         },
       });
 
@@ -328,9 +375,11 @@ export function registerClientRoutes(
       if (body instanceof Response) {
         return body;
       }
-      const unfit = refuseOauthClient(
+      const unfit = refuseUnfitClient(
         c,
-        oauthClientIssues(endpointContext.endpoint.kind, body),
+        endpointContext.endpoint.kind,
+        body,
+        existing,
       );
       if (unfit !== undefined) {
         return unfit;
@@ -570,10 +619,7 @@ export function registerClientRoutes(
           statusForAdminError("invalid_request"),
         );
       }
-      const unfit = refuseOauthClient(
-        c,
-        oauthClientIssues(endpoint.kind, checked.data),
-      );
+      const unfit = refuseUnfitClient(c, endpoint.kind, checked.data);
       if (unfit !== undefined) {
         return unfit;
       }

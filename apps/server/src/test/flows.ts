@@ -101,7 +101,8 @@ export function basicAuth(
 /** What a `/authorize` request should ask for. */
 export interface AuthorizeOptions {
   readonly clientId: string;
-  readonly scope: string;
+  /** The `scope` parameter; null omits it, as a client with default scopes may. */
+  readonly scope: string | null;
   readonly challenge: string;
   readonly redirectUri?: string;
   readonly state?: string;
@@ -129,10 +130,12 @@ function authorizeParameters(
     response_type: options.responseType ?? "code",
     client_id: options.clientId,
     redirect_uri: options.redirectUri ?? "https://app.test/cb",
-    scope: options.scope,
     code_challenge: options.challenge,
     code_challenge_method: options.codeChallengeMethod ?? "S256",
   });
+  if (options.scope !== null) {
+    parameters.set("scope", options.scope);
+  }
   if (options.aud !== null) {
     parameters.set("aud", options.aud ?? stack.endpoint.audience);
   }

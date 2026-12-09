@@ -133,6 +133,8 @@ export interface ClientView {
   readonly launchUri: string | null;
   readonly grantTypes: readonly string[];
   readonly allowedScopes: readonly string[];
+  /** Used when a request sends no scope. Only an OAuth endpoint's client has any. */
+  readonly defaultScopes: readonly string[];
   readonly status: "pending" | "active" | "suspended" | "rejected";
   readonly contactEmail: string | null;
   /**
@@ -399,6 +401,8 @@ export interface SimulationView {
     readonly raw: string;
     readonly message: string;
   }[];
+  /** True when no scope was given and the client's default scopes were used. */
+  readonly defaultScopesApplied: boolean;
   readonly accessTokenClaims: Readonly<Record<string, unknown>>;
   readonly idTokenClaims: Readonly<Record<string, unknown>> | null;
   readonly responseParameters: Readonly<Record<string, unknown>>;

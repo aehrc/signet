@@ -811,6 +811,20 @@ await ensure("the notes service client", "POST", `${notesPath}/clients`, {
   allowedScopes: ["notes:read"],
 });
 
+// Used when the service sends no scope, which oauth.spec.ts proves. A PATCH rather
+// than part of the create, so that re-seeding a stack whose client predates the
+// setting puts it back.
+const notesServiceDefaults = await api(
+  "PATCH",
+  `${notesPath}/clients/notes-service`,
+  { defaultScopes: ["notes:read"] },
+);
+if (!notesServiceDefaults.ok) {
+  throw new Error(
+    `could not set the notes service's default scopes: ${notesServiceDefaults.status} ${await notesServiceDefaults.text()}`,
+  );
+}
+
 await ensureAccount(
   "the notes account",
   {

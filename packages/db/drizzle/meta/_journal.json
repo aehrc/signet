@@ -113,6 +113,13 @@
       "when": 1796249897222,
       "tag": "0015_end_user_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796790214936,
+      "tag": "0016_client_default_scopes",
+      "breakpoints": true
     }
   ]
 }

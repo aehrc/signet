@@ -17,6 +17,9 @@
  * therefore checked here - at `/authorize` it is checked as part of validating the
  * request, and a backend service never visits `/authorize`.
  *
+ * A request that sends no `scope` is read with the client's default scopes, when
+ * it has any, and refused otherwise.
+ *
  * A refresh token is never issued. SMART Backend Services says so, and it is the
  * right rule: a client that can mint a fresh assertion whenever it likes has no use
  * for a long-lived credential it would then have to store.
@@ -24,7 +27,11 @@
  * Author: John Grimes
  */
 
-import { areScopesCoveredBy, parseScopes } from "@signet/core";
+import {
+  areScopesCoveredBy,
+  parseScopes,
+  resolveScopeParameter,
+} from "@signet/core";
 import { toEvaluationClient } from "@signet/db";
 
 import { recordTokenIssued } from "./audit.js";
@@ -61,8 +68,11 @@ export async function clientCredentialsGrant(
     );
   }
 
-  const raw = formField(body, "scope");
-  if (raw === undefined) {
+  const resolved = resolveScopeParameter(
+    formField(body, "scope"),
+    client.defaultScopes,
+  );
+  if (resolved === undefined) {
     return grantRefusal(
       "invalid_scope",
       "scope is required for the client_credentials grant",
@@ -70,7 +80,7 @@ export async function clientCredentialsGrant(
   }
 
   const { kind } = issuerContext.endpoint;
-  const parsed = parseScopes(raw, kind);
+  const parsed = parseScopes(resolved.scope, kind);
   const firstRejected = parsed.rejected[0];
   if (firstRejected !== undefined) {
     return grantRefusal(
@@ -118,6 +128,7 @@ export async function clientCredentialsGrant(
     "client_credentials",
     client.clientId,
     issued.issued,
+    resolved.defaulted,
   );
 
   return { ok: true, response: issued.issued.response };

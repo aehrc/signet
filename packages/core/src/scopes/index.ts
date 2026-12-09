@@ -7,6 +7,12 @@
  * Author: John Grimes
  */
 
+export {
+  defaultScopeIssues,
+  resolveScopeParameter,
+  type DefaultScopeIssue,
+  type ResolvedScopeParameter,
+} from "./defaults.js";
 export { hasIdentityScope } from "./identity.js";
 export { parseScope, parseScopes, type ParseScopesResult } from "./parse.js";
 export { formatScope, formatScopes } from "./serialise.js";

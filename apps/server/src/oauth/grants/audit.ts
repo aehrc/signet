@@ -55,13 +55,24 @@ async function recordGrantEvent(
   });
 }
 
-/** Records a successful issuance. */
+/**
+ * Records a successful issuance.
+ *
+ * @param context - The server's dependencies.
+ * @param request - The grant request the token was issued for.
+ * @param grantType - The grant that issued it.
+ * @param subject - The token's subject.
+ * @param issued - What was issued.
+ * @param defaultScopesApplied - True when the request sent no scope and the
+ *   client's default scopes were read instead, which the event then says.
+ */
 export async function recordTokenIssued(
   context: ServerContext,
   request: GrantRequest,
   grantType: GrantType,
   subject: string,
   issued: IssuedTokens,
+  defaultScopesApplied = false,
 ): Promise<void> {
   await recordGrantEvent(context, request, {
     action: grantType === "refresh_token" ? "token.refreshed" : "token.issued",
@@ -73,6 +84,7 @@ export async function recordTokenIssued(
       policySource: issued.policy.source,
       policyVersion: issued.policy.version,
       clientAuthMethod: request.authenticated.method,
+      ...(defaultScopesApplied ? { defaultScopesApplied: true } : {}),
     },
   });
 }

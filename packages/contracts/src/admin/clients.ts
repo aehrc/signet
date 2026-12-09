@@ -56,6 +56,8 @@ const clientFieldsSchema = z.object({
   launchUri: webUriSchema.nullish(),
   grantTypes: z.array(grantTypeSchema).min(1).max(3).optional(),
   allowedScopes: z.array(z.string().max(256)).max(200).optional(),
+  /** Used when a request sends no `scope`. OAuth endpoints only; see the admin API. */
+  defaultScopes: z.array(z.string().max(256)).max(200).optional(),
   contactEmail: z.string().max(320).nullish(),
   attributes: z.record(z.string(), z.unknown()).optional(),
   jwks: jwksSchema.nullish(),

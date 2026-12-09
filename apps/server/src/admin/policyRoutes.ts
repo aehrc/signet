@@ -30,7 +30,12 @@ import {
   policySimulationSchemaFor,
   policyVersionCreateSchemaFor,
 } from "@signet/contracts";
-import { parseScopes, simulateIssuance, toLaunchContext } from "@signet/core";
+import {
+  parseScopes,
+  resolveScopeParameter,
+  simulateIssuance,
+  toLaunchContext,
+} from "@signet/core";
 import {
   clientScopeFromRow,
   createPolicyVersion,
@@ -294,7 +299,16 @@ export function registerPolicyRoutes(
         simulatedVersion = published?.version ?? null;
       }
 
-      const parsed = parseScopes(body.requestedScopes, endpoint.kind);
+      // A client with default scopes is simulated with them when no scope is given,
+      // as the authorization and token endpoints would read the same request. A
+      // refresh is the exception: the refresh grant keeps the scopes of the grant
+      // it refreshes and never reads the defaults, so neither does its simulation.
+      const grantType = body.grantType ?? "authorization_code";
+      const resolvedScope = resolveScopeParameter(
+        body.requestedScopes,
+        grantType === "refresh_token" ? [] : client.defaultScopes,
+      );
+      const parsed = parseScopes(resolvedScope?.scope ?? "", endpoint.kind);
       const result = simulateIssuance({
         policy: document,
         context: {
@@ -303,7 +317,7 @@ export function registerPolicyRoutes(
           user: user === undefined ? null : toEvaluationUser(user),
           requested: parsed.scopes,
           context: toLaunchContext(body.context ?? {}),
-          grantType: body.grantType ?? "authorization_code",
+          grantType,
         },
         issuance: {
           jti: crypto.randomUUID(),
@@ -316,6 +330,8 @@ export function registerPolicyRoutes(
       return c.json({
         /** Scopes the request asked for that are not valid scopes on this endpoint. */
         rejectedScopes: parsed.rejected,
+        /** True when no scope was given and the client's default scopes were used. */
+        defaultScopesApplied: resolvedScope?.defaulted ?? false,
         scope: result.scope,
         granted: result.evaluation.grantedScopes,
         denied: result.evaluation.deniedScopes,

@@ -322,6 +322,7 @@ export function authorizeHandler(context: ServerContext) {
         launchMode: request.launchMode,
         requestedScopes: request.requestedScopes,
         redirectUri: request.redirectUri,
+        ...(request.scopesDefaulted ? { defaultScopesApplied: true } : {}),
       },
       ...metadata,
     });

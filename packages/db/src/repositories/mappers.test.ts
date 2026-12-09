@@ -86,6 +86,7 @@ const client: Client = {
   launchUri: null,
   grantTypes: ["authorization_code"],
   allowedScopes: ["patient/*.rs"],
+  defaultScopes: [],
   status: "active",
   contactEmail: null,
   attributes: { vendor: "example" },

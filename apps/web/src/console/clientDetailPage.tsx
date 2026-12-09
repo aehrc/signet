@@ -50,6 +50,7 @@ import {
   ShownOnce,
 } from "../components/layout.js";
 import { Chips, StatusBadge } from "../components/table.js";
+import { DEFAULT_SCOPES_HINT } from "../formatting/endpointKind.js";
 import { toneForStatus } from "../formatting/status.js";
 import {
   clientTypeLabel,
@@ -145,6 +146,7 @@ export function ClientDetailPage() {
 
   const [redirectUris, setRedirectUris] = useState<string | undefined>();
   const [scopes, setScopes] = useState<string | undefined>();
+  const [defaultScopes, setDefaultScopes] = useState<string | undefined>();
   const [name, setName] = useState<string | undefined>();
   const [status, setStatus] = useState<string | undefined>();
 
@@ -166,6 +168,7 @@ export function ClientDetailPage() {
     status: status ?? loaded.status,
     redirectUris: redirectUris ?? loaded.redirectUris,
     allowedScopes: scopes ?? loaded.allowedScopes,
+    defaultScopes: defaultScopes ?? loaded.defaultScopes,
   };
   // Computed for the render, not only for the submit: an empty patch must not be
   // sent, and the reason it will not be has to be visible before the button is
@@ -280,6 +283,19 @@ export function ClientDetailPage() {
           rows={5}
           disabled={!mayWrite}
         />
+        {/* SMART App Launch requires an app to request its scopes, so only an
+            OAuth endpoint's client may have defaults. */}
+        {endpoint.kind === "oauth" ? (
+          <ListField
+            label="Default scopes"
+            value={edited.defaultScopes}
+            onChange={setDefaultScopes}
+            error={issues["defaultScopes"]}
+            hint={DEFAULT_SCOPES_HINT}
+            rows={3}
+            disabled={!mayWrite}
+          />
+        ) : null}
 
         <SaveOutcome
           error={update.error}

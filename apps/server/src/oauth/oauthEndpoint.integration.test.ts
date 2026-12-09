@@ -20,7 +20,11 @@ import {
   OAUTH_DEFAULT_SCOPES_SUPPORTED,
   TOKEN_EXCHANGE_GRANT_TYPE,
 } from "@signet/core";
-import { upsertEndpointTicketIssuer, withTenantScope } from "@signet/db";
+import {
+  queryAuditEvents,
+  upsertEndpointTicketIssuer,
+  withTenantScope,
+} from "@signet/db";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createLocalJWKSet, jwtVerify } from "jose";
 
@@ -171,6 +175,12 @@ async function expectServedDiscovery(
     const served = await stack.app.request(new URL(url).pathname);
     expect(served.status).toBe(200);
   }
+}
+
+/** A client as the admin API returns it, as far as these suites read it. */
+interface RegisteredClient {
+  readonly client: { readonly clientId: string; defaultScopes: string[] };
+  readonly secret?: string;
 }
 
 describeWithDatabase("an OAuth / OpenID Connect endpoint", () => {
@@ -497,6 +507,178 @@ describeWithDatabase("an OAuth / OpenID Connect endpoint", () => {
     });
   });
 
+  describe("a client with default scopes", () => {
+    /** Registers a client through the admin API. */
+    async function registerClient(
+      body: Record<string, unknown>,
+    ): Promise<RegisteredClient> {
+      return await adminJson<RegisteredClient>(
+        stack,
+        "POST",
+        endpointPath(stack, "/clients"),
+        {
+          credential: { cookie: await stack.signIn() },
+          body: { name: "Defaulted", ...body },
+          expect: 201,
+        },
+      );
+    }
+
+    /** The detail of the newest event of an action the client was the actor of. */
+    async function latestDetail(
+      action: "token.issued" | "authorize.requested",
+      clientId: string,
+    ): Promise<unknown> {
+      const page = await withTenantScope(
+        stack.context.db,
+        stack.tenantScope,
+        (bound) => queryAuditEvents(bound, { actions: [action] }),
+      );
+      return page.events.find((event) => event.actorId === clientId)?.detail;
+    }
+
+    it("issues a client_credentials token for the defaults when scope is omitted", async () => {
+      const { client, secret } = await registerClient({
+        clientId: "defaulted-service",
+        clientType: "confidential-symmetric",
+        grantTypes: ["client_credentials"],
+        allowedScopes: ["orders:read"],
+        defaultScopes: ["orders:read"],
+      });
+      expect(client.defaultScopes).toEqual(["orders:read"]);
+      const auth = { authorization: basicAuth(client.clientId, secret) };
+
+      const response = await postForm(
+        stack,
+        "/token",
+        { grant_type: "client_credentials" },
+        auth,
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as TokenResponseBody;
+      expect(body.scope).toBe("orders:read");
+      const claims = await verify(stack, body.access_token, TEST_API_AUDIENCE);
+      expect(claims["scope"]).toBe("orders:read");
+      expect(await latestDetail("token.issued", client.clientId)).toMatchObject(
+        { scope: "orders:read", defaultScopesApplied: true },
+      );
+
+      // The policy simulator, given no scopes for this client, simulates what the
+      // token endpoint just issued.
+      const simulated = await adminJson<{
+        scope: string;
+        defaultScopesApplied: boolean;
+      }>(stack, "POST", endpointPath(stack, "/policies/simulate"), {
+        credential: { cookie: await stack.signIn() },
+        body: {
+          clientId: client.clientId,
+          requestedScopes: "",
+          grantType: "client_credentials",
+        },
+      });
+      expect(simulated).toMatchObject({
+        scope: "orders:read",
+        defaultScopesApplied: true,
+      });
+
+      // A refresh keeps the scopes of the grant it refreshes, so the defaults are
+      // not simulated for one.
+      const refreshed = await adminJson<{
+        scope: string;
+        defaultScopesApplied: boolean;
+      }>(stack, "POST", endpointPath(stack, "/policies/simulate"), {
+        credential: { cookie: await stack.signIn() },
+        body: {
+          clientId: client.clientId,
+          requestedScopes: "",
+          grantType: "refresh_token",
+        },
+      });
+      expect(refreshed).toMatchObject({
+        scope: "",
+        defaultScopesApplied: false,
+      });
+
+      // With the defaults cleared, the same request is refused as it always was.
+      await adminJson(
+        stack,
+        "PATCH",
+        endpointPath(stack, `/clients/${client.clientId}`),
+        {
+          credential: { cookie: await stack.signIn() },
+          body: { defaultScopes: [] },
+        },
+      );
+      const refused = await postForm(
+        stack,
+        "/token",
+        { grant_type: "client_credentials", scope: " " },
+        auth,
+      );
+      expect(refused.status).toBe(400);
+      expect(((await refused.json()) as TokenResponseBody).error).toBe(
+        "invalid_scope",
+      );
+    });
+
+    it("uses the request's scope rather than the defaults when one is sent", async () => {
+      const { client } = await registerClient({
+        clientId: "defaulted-app-explicit",
+        clientType: "public",
+        redirectUris: ["https://app.test/cb"],
+        allowedScopes: ["openid", "profile", "orders:read"],
+        defaultScopes: ["orders:read"],
+      });
+      await startAuthorization(stack, {
+        clientId: client.clientId,
+        scope: "openid profile",
+        challenge: (await pkcePair()).challenge,
+        aud: null,
+      });
+      // The defaults are not merged into a request that names its scopes.
+      const detail = await latestDetail("authorize.requested", client.clientId);
+      expect(detail).toMatchObject({ requestedScopes: ["openid", "profile"] });
+      expect(detail).not.toHaveProperty("defaultScopesApplied");
+    });
+
+    it("runs an authorization for the defaults when scope is omitted", async () => {
+      const { client } = await registerClient({
+        clientId: "defaulted-app",
+        clientType: "public",
+        redirectUris: ["https://app.test/cb"],
+        allowedScopes: ["openid", "profile", "orders:read"],
+        defaultScopes: ["openid", "orders:read"],
+      });
+
+      const { code, verifier } = await authorizeToCode(stack, {
+        clientId: client.clientId,
+        scope: null,
+        aud: null,
+      });
+      expect(
+        await latestDetail("authorize.requested", client.clientId),
+      ).toMatchObject({
+        requestedScopes: ["openid", "orders:read"],
+        defaultScopesApplied: true,
+      });
+
+      const response = await postForm(stack, "/token", {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: "https://app.test/cb",
+        code_verifier: verifier,
+        client_id: client.clientId,
+      });
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as TokenResponseBody;
+      expect(body.scope.split(" ").toSorted()).toEqual([
+        "openid",
+        "orders:read",
+      ]);
+      expect(body.id_token).toBeDefined();
+    });
+  });
+
   describe("SMART-only surfaces", () => {
     it("answers 404 for /launch-context", async () => {
       const response = await postJson(stack, "/launch-context", {
@@ -788,6 +970,62 @@ describeWithDatabase("an OAuth / OpenID Connect endpoint", () => {
       }
     });
 
+    it("holds a client's default scopes to its allowlist", async () => {
+      const cookie = await stack.signIn();
+      const create = async (body: Record<string, unknown>) =>
+        await adminRequest(stack, "POST", endpointPath(stack, "/clients"), {
+          credential: { cookie },
+          body: {
+            name: "Orders app",
+            clientType: "public",
+            redirectUris: ["https://orders-app.test/callback"],
+            ...body,
+          },
+        });
+
+      const outside = await create({
+        allowedScopes: ["openid"],
+        defaultScopes: ["openid", "orders:read"],
+      });
+      expect(outside.status).toBe(400);
+      const outsideBody = JSON.stringify(await outside.json());
+      expect(outsideBody).toContain("defaultScopes");
+      expect(outsideBody).toContain("orders:read");
+
+      const accepted = (await (
+        await create({
+          clientId: "orders-app-defaults",
+          allowedScopes: ["openid", "orders:read"],
+          defaultScopes: ["orders:read"],
+        })
+      ).json()) as RegisteredClient;
+      expect(accepted.client.defaultScopes).toEqual(["orders:read"]);
+
+      const clientPath = endpointPath(stack, "/clients/orders-app-defaults");
+      const patch = async (body: Record<string, unknown>) =>
+        await adminRequest(stack, "PATCH", clientPath, {
+          credential: { cookie },
+          body,
+        });
+
+      // Dropping a default from the allowlist is refused, rather than leaving a
+      // default that every request relying on it would be refused for.
+      const narrowed = await patch({ allowedScopes: ["openid"] });
+      expect(narrowed.status).toBe(400);
+      expect(JSON.stringify(await narrowed.json())).toContain("defaultScopes");
+
+      expect((await patch({ defaultScopes: ["profile"] })).status).toBe(400);
+
+      const cleared = await patch({
+        allowedScopes: ["openid"],
+        defaultScopes: [],
+      });
+      expect(cleared.status).toBe(200);
+      expect(
+        ((await cleared.json()) as RegisteredClient).client.defaultScopes,
+      ).toEqual([]);
+    });
+
     it("refuses a permission ticket issuer", async () => {
       const cookie = await stack.signIn();
       const response = await adminRequest(
@@ -915,6 +1153,36 @@ describeWithDatabase("a SMART on FHIR endpoint, on the same questions", () => {
     ).json()) as KindAwareInteraction;
     expect(view.endpointKind).toBe("smart");
     expect(view.scopeDescriptions).toEqual({});
+  });
+
+  it("refuses default scopes on a client", async () => {
+    // SMART App Launch requires an app to request its scopes.
+    const cookie = await stack.signIn();
+    const created = await adminRequest(
+      stack,
+      "POST",
+      endpointPath(stack, "/clients"),
+      {
+        credential: { cookie },
+        body: {
+          name: "Defaulted SMART app",
+          clientType: "public",
+          redirectUris: ["https://smart-app.test/cb"],
+          allowedScopes: ["openid"],
+          defaultScopes: ["openid"],
+        },
+      },
+    );
+    expect(created.status).toBe(400);
+    expect(JSON.stringify(await created.json())).toContain("defaultScopes");
+
+    const patched = await adminRequest(
+      stack,
+      "PATCH",
+      endpointPath(stack, `/clients/${stack.publicClient.clientId}`),
+      { credential: { cookie }, body: { defaultScopes: ["openid"] } },
+    );
+    expect(patched.status).toBe(400);
   });
 });
 

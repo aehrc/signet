@@ -97,6 +97,11 @@ export const clients = pgTable(
     grantTypes: grantTypeEnum("grant_types").array().notNull(),
     /** Ceiling on what this client may request; the policy narrows further. */
     allowedScopes: text("allowed_scopes").array().notNull().default([]),
+    /**
+     * What a request that sends no `scope` is taken to ask for. Empty means scope
+     * is required. Only an OAuth endpoint's client has any, each in the allowlist.
+     */
+    defaultScopes: text("default_scopes").array().notNull().default([]),
     status: clientStatusEnum("status").notNull().default("pending"),
     contactEmail: text("contact_email"),
     /** Attributes a policy may template from, e.g. a vendor tag. */

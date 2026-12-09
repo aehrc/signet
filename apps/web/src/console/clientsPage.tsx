@@ -40,7 +40,10 @@ import {
   ShownOnce,
 } from "../components/layout.js";
 import { Chips, DataTable, StatusBadge } from "../components/table.js";
-import { defaultClientScopes } from "../formatting/endpointKind.js";
+import {
+  DEFAULT_SCOPES_HINT,
+  defaultClientScopes,
+} from "../formatting/endpointKind.js";
 import { toneForStatus } from "../formatting/status.js";
 import { clientTypeLabel, countOf } from "../formatting/values.js";
 import { formatList, parseList, parseScopeList } from "../forms/lists.js";
@@ -232,6 +235,7 @@ function ClientForm({
   const [scopes, setScopes] = useState(
     formatList(defaultClientScopes(endpoint.kind)),
   );
+  const [defaultScopes, setDefaultScopes] = useState("");
   const [jwksUri, setJwksUri] = useState("");
   const [jwks, setJwks] = useState("");
   const [grantCode, setGrantCode] = useState(true);
@@ -284,6 +288,9 @@ function ClientForm({
                 ? {}
                 : { launchUri: launchUri.trim() }),
               allowedScopes: parseScopeList(scopes),
+              ...(isSmart
+                ? {}
+                : { defaultScopes: parseScopeList(defaultScopes) }),
               grantTypes: [
                 ...(grantCode ? ["authorization_code"] : []),
                 ...(grantRefresh ? ["refresh_token"] : []),
@@ -352,6 +359,16 @@ function ClientForm({
           hint="The ceiling on what this client may request. The policy narrows further; nothing widens it."
           rows={5}
         />
+        {isSmart ? null : (
+          <ListField
+            label="Default scopes"
+            value={defaultScopes}
+            onChange={setDefaultScopes}
+            error={issues["defaultScopes"]}
+            hint={DEFAULT_SCOPES_HINT}
+            rows={3}
+          />
+        )}
 
         <fieldset className="border-base-300 rounded-box border p-3">
           <legend className="px-1 text-sm max-sm:text-base font-medium">

@@ -87,6 +87,46 @@ console's rule editor says so.
 A client's scope allowlist is checked against the same grammar: an entry that is
 not an RFC 6749 scope-token is refused when the client is registered or edited.
 
+### Default scopes
+
+A client on this kind of endpoint may have default scopes, for software that
+cannot be configured to send a `scope` parameter. When a request to `/authorize`,
+or a `client_credentials` request to `/token`, sends no scope, or an empty one, it
+is read as asking for the client's default scopes. From there the request is
+handled as though the client had sent them: the allowlist, the policy and the
+consent screen all apply, and the token response's `scope` says what was granted.
+A request that names its scopes gets those, and nothing from the defaults. A
+refresh request without a scope keeps the scopes of the grant it refreshes, as
+before.
+
+A client with no default scopes, which is every client unless an operator sets
+some, must still send a scope, and is refused with `invalid_scope` if it does not.
+
+Set them under **Default scopes** when registering or editing a client in the
+console, or as `defaultScopes` through the admin API:
+
+```http
+PATCH /api/v1/tenants/{tenant}/endpoints/{endpoint}/clients/{clientId}
+Content-Type: application/json
+
+{ "defaultScopes": ["notes:read"] }
+```
+
+Each default scope must also be in the client's allowlist. A create or edit that
+would leave one outside it, including an edit to the allowlist, is refused with a
+400 naming the scope. A developer portal request and dynamic client registration
+cannot set them; an administrator can, when approving a portal request through the
+admin API or by editing the client afterwards.
+
+The `authorize.requested` audit event, or the `token.issued` event for the client
+credentials grant, carries `defaultScopesApplied: true` when the defaults were
+used. The console's policy simulator, given no scopes, simulates a client's
+defaults and says that it did, except for the refresh grant, which never uses
+them.
+
+A SMART on FHIR endpoint's clients cannot have default scopes, because SMART App
+Launch requires an app to request its scopes. The admin API refuses them there.
+
 ### Identity claims
 
 The ID token and userinfo carry:
@@ -146,7 +186,7 @@ front of both. Nothing in the app knows about OAuth.
 - `notes-proxy`, a confidential client that oauth2-proxy signs people in as,
   allowed `openid profile email`;
 - `notes-service`, a confidential client allowed `notes:read` by the client
-  credentials grant;
+  credentials grant, with `notes:read` as its default scope;
 - `nora`, a local account with a verified email address.
 
 oauth2-proxy is configured in `deploy/compose/docker-compose.yml`. The settings
@@ -185,6 +225,8 @@ namespace, for the same reason Pathling does.
 - An API request with no token is refused with 401.
 - A `notes:read` token from the client credentials grant is accepted by
   oauth2-proxy, which passes the token's subject upstream.
+- A token the notes service requested without a scope carries its default scope,
+  `notes:read`, and is accepted by oauth2-proxy.
 - A valid token from the SMART endpoint on the same Signet is refused with 403,
   because its issuer and audience are not the API's.
 - A token request naming another `resource` is refused with `invalid_target`, and
