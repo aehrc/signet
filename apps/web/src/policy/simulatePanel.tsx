@@ -232,6 +232,12 @@ function SimulationResult({
 }>) {
   return (
     <div className="border-base-300 flex flex-col gap-3 border-t pt-3">
+      {result.defaultScopesApplied ? (
+        <p className="text-base-content/70 text-xs max-sm:text-base">
+          No scope was given, so this client&apos;s default scopes were
+          simulated.
+        </p>
+      ) : null}
       <div>
         <p className="mb-1 text-sm max-sm:text-base font-medium">Granted</p>
         <Chips

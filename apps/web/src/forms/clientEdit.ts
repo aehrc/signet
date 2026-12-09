@@ -36,6 +36,8 @@ export interface ClientFormValues {
   readonly redirectUris: string;
   /** Allowed scopes, one per line. */
   readonly allowedScopes: string;
+  /** Default scopes, one per line. Only an OAuth endpoint's form shows them. */
+  readonly defaultScopes: string;
 }
 
 /**
@@ -52,6 +54,7 @@ export function clientFormValues(client: ClientView): ClientFormValues {
     status: client.status,
     redirectUris: formatList(client.redirectUris),
     allowedScopes: formatScopeList(client.allowedScopes),
+    defaultScopes: formatScopeList(client.defaultScopes),
   };
 }
 
@@ -78,12 +81,14 @@ export function clientPatch(
       status: edited.status,
       redirectUris: parseList(edited.redirectUris),
       allowedScopes: parseScopeList(edited.allowedScopes),
+      defaultScopes: parseScopeList(edited.defaultScopes),
     },
     {
       name: current.name,
       status: current.status,
       redirectUris: [...current.redirectUris],
       allowedScopes: [...current.allowedScopes],
+      defaultScopes: [...current.defaultScopes],
     },
   );
 }

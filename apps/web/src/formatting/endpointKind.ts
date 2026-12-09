@@ -247,3 +247,10 @@ export function ruleDescriptionHint(
     ? "Shown to end users on the consent screen as what this scope lets an app do. Write it for them, not as an internal note."
     : "Why this rule exists. The code view has no comments, so this is where the reasoning lives.";
 }
+
+/**
+ * The hint under an OAuth client's default scopes field, on the registration form
+ * and the edit form alike.
+ */
+export const DEFAULT_SCOPES_HINT =
+  "Used when an app sends no scope. Each must also be an allowed scope. Leave empty to require apps to send one.";

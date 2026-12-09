@@ -147,6 +147,7 @@ export function clientView(client: Client): Record<string, unknown> {
     launchUri: client.launchUri,
     grantTypes: client.grantTypes,
     allowedScopes: client.allowedScopes,
+    defaultScopes: client.defaultScopes,
     status: client.status,
     contactEmail: client.contactEmail,
     attributes: client.attributes,

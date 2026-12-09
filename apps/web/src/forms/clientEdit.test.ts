@@ -29,6 +29,7 @@ function clientView(overrides: Partial<ClientView> = {}): ClientView {
     launchUri: null,
     grantTypes: ["authorization_code"],
     allowedScopes: ["patient/Observation.rs", "launch/patient"],
+    defaultScopes: [],
     status: "active",
     contactEmail: null,
     vouching: null,
@@ -54,6 +55,7 @@ describe("clientFormValues", () => {
       status: "active",
       redirectUris: "https://a.example.com/cb\nhttps://b.example.com/cb",
       allowedScopes: "patient/Observation.rs\nlaunch/patient",
+      defaultScopes: "",
     });
   });
 
@@ -203,6 +205,7 @@ describe("clientPatch", () => {
           status: "suspended",
           redirectUris: "https://new.example.com/cb",
           allowedScopes: "openid fhirUser",
+          defaultScopes: "openid",
         },
         current,
       ),
@@ -211,6 +214,24 @@ describe("clientPatch", () => {
       status: "suspended",
       redirectUris: ["https://new.example.com/cb"],
       allowedScopes: ["openid", "fhirUser"],
+      defaultScopes: ["openid"],
+    });
+  });
+
+  it("carries edited default scopes, and an emptied list as an empty array", () => {
+    const current = clientView({
+      allowedScopes: ["openid", "notes:read"],
+      defaultScopes: ["notes:read"],
+    });
+    const values = clientFormValues(current);
+
+    expect(values.defaultScopes).toBe("notes:read");
+    expect(
+      clientPatch({ ...values, defaultScopes: "openid\nnotes:read" }, current),
+    ).toEqual({ defaultScopes: ["openid", "notes:read"] });
+    // Clearing the defaults makes scope required again, so it must be sent.
+    expect(clientPatch({ ...values, defaultScopes: "" }, current)).toEqual({
+      defaultScopes: [],
     });
   });
 });

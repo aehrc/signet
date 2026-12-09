@@ -33,12 +33,21 @@
  * launch flag does not gate it; and the client need not name the resource it
  * wants, but anything it does name must be the endpoint's audience.
  *
+ * A client may also have default scopes, which stand in for a `scope` parameter the
+ * request did not send. Only an OAuth endpoint's client can have any; the admin API
+ * refuses them on a SMART endpoint.
+ *
  * @see https://hl7.org/fhir/smart-app-launch/app-launch.html
  *
  * Author: John Grimes
  */
 
-import { parseScopes, areScopesCoveredBy, resolveAudience } from "@signet/core";
+import {
+  areScopesCoveredBy,
+  parseScopes,
+  resolveAudience,
+  resolveScopeParameter,
+} from "@signet/core";
 
 import { contextRequirements } from "./contextRequirements.js";
 import { matchRedirectUri } from "./redirectUri.js";
@@ -89,6 +98,8 @@ export interface AuthorizeClient {
   readonly redirectUris: readonly string[];
   readonly grantTypes: readonly string[];
   readonly allowedScopes: readonly string[];
+  /** Stand in for a `scope` the request did not send; empty means it must send one. */
+  readonly defaultScopes: readonly string[];
 }
 
 /** The endpoint fields the decision depends on. A subset of the row. */
@@ -152,6 +163,8 @@ export interface ValidatedAuthorizeRequest {
   readonly codeChallengeMethod: "S256";
   /** Raw scope strings in requested order, for the session row and the audit. */
   readonly requestedScopes: readonly string[];
+  /** True when the request sent no scope and the client's defaults were used. */
+  readonly scopesDefaulted: boolean;
   /** The same scopes parsed, with v1 suffixes normalised to v2. */
   readonly scopes: readonly Scope[];
   /** The EHR's launch handle. Present exactly when `launchMode` is `ehr`. */
@@ -472,11 +485,15 @@ export function validateAuthorizeRequest(
     return refuse(refusal.error, refusal.description);
   }
 
-  if (params.scope === undefined || params.scope.trim().length === 0) {
+  const resolvedScope = resolveScopeParameter(
+    params.scope,
+    client.defaultScopes,
+  );
+  if (resolvedScope === undefined) {
     return refuse("invalid_scope", "scope is required");
   }
 
-  const parsed = parseScopes(params.scope, endpoint.kind);
+  const parsed = parseScopes(resolvedScope.scope, endpoint.kind);
   const firstRejected = parsed.rejected[0];
   if (firstRejected !== undefined) {
     return refuse(
@@ -488,7 +505,7 @@ export function validateAuthorizeRequest(
     return refuse("invalid_scope", "scope is required");
   }
 
-  const requestedScopes = params.scope
+  const requestedScopes = resolvedScope.scope
     .split(/\s+/)
     .filter((value) => value.length > 0);
 
@@ -592,6 +609,7 @@ export function validateAuthorizeRequest(
       codeChallenge: params.codeChallenge,
       codeChallengeMethod: "S256",
       requestedScopes,
+      scopesDefaulted: resolvedScope.defaulted,
       scopes: parsed.scopes,
       launch: hasLaunchHandle ? params.launch : undefined,
       launchMode,

@@ -61,6 +61,7 @@ const client: AuthorizeClient = {
     "patient/*.cruds",
     "user/*.cruds",
   ],
+  defaultScopes: [],
 };
 
 const params: AuthorizeParams = {
@@ -513,7 +514,10 @@ describe("validateAuthorizeRequest", () => {
     const API = "https://api.example.org/v1";
 
     /** Validates against an OAuth endpoint with every SMART-only flag off. */
-    function validateOAuth(overrides: Partial<AuthorizeParams> = {}) {
+    function validateOAuth(
+      overrides: Partial<AuthorizeParams> = {},
+      defaultScopes: readonly string[] = [],
+    ) {
       return validate({
         params: {
           scope: "openid profile orders:read",
@@ -532,6 +536,7 @@ describe("validateAuthorizeRequest", () => {
         },
         client: {
           allowedScopes: ["openid", "profile", "orders:read", "patient/x.read"],
+          defaultScopes,
         },
       });
     }
@@ -567,6 +572,53 @@ describe("validateAuthorizeRequest", () => {
       expect(refusalOf(validateOAuth({ launch: "xyz" })).description).toContain(
         "EHR launch",
       );
+    });
+
+    describe("with default scopes", () => {
+      it("uses the client's defaults when scope is omitted, and says so", () => {
+        const result = validateOAuth({ scope: undefined }, [
+          "openid",
+          "orders:read",
+        ]);
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.request.requestedScopes).toEqual([
+          "openid",
+          "orders:read",
+        ]);
+        expect(result.request.scopesDefaulted).toBe(true);
+      });
+
+      it("uses the defaults for a whitespace-only scope", () => {
+        const result = validateOAuth({ scope: "  " }, ["orders:read"]);
+        expect(result.ok && result.request.requestedScopes).toEqual([
+          "orders:read",
+        ]);
+      });
+
+      it("ignores the defaults when the request names its scopes", () => {
+        const result = validateOAuth({ scope: "profile" }, ["orders:read"]);
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.request.requestedScopes).toEqual(["profile"]);
+        expect(result.request.scopesDefaulted).toBe(false);
+      });
+
+      it("still holds the defaults to the allowlist", () => {
+        // Defaults are validated against the allowlist when they are saved, but the
+        // request path checks them like any other requested scope regardless.
+        expect(
+          refusalOf(validateOAuth({ scope: undefined }, ["orders:write"]))
+            .error,
+        ).toBe("invalid_scope");
+      });
+
+      it("still requires a scope from a client without defaults", () => {
+        expect(refusalOf(validateOAuth({ scope: undefined }))).toMatchObject({
+          error: "invalid_scope",
+          description: "scope is required",
+        });
+      });
     });
   });
 });

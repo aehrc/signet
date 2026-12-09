@@ -45,7 +45,8 @@ const NOTES_API = `${PROXY}/api/notes.json`;
  * @param options.issuer - The endpoint to ask.
  * @param options.clientId - The client, which presents its secret with HTTP Basic.
  * @param options.secret - The client's secret.
- * @param options.scope - The scopes to request.
+ * @param options.scope - The scopes to request; omitted from the request when
+ *   undefined.
  * @param options.resource - An RFC 8707 resource indicator, if one is to be sent.
  * @returns The token endpoint's response.
  */
@@ -55,7 +56,7 @@ async function clientCredentials(
     readonly issuer: string;
     readonly clientId: string;
     readonly secret: string;
-    readonly scope: string;
+    readonly scope?: string;
     readonly resource?: string;
   },
 ): Promise<APIResponse> {
@@ -66,7 +67,7 @@ async function clientCredentials(
     headers: { authorization: `Basic ${credential}` },
     form: {
       grant_type: "client_credentials",
-      scope: options.scope,
+      ...(options.scope === undefined ? {} : { scope: options.scope }),
       ...(options.resource === undefined ? {} : { resource: options.resource }),
     },
   });
@@ -162,6 +163,29 @@ test.describe("an API behind oauth2-proxy", () => {
     expect(body.notes).toHaveLength(1);
     // oauth2-proxy passed the token's subject upstream as the user.
     expect(body.caller).toBe(claims.sub);
+  });
+
+  test("accepts a token issued for the client's default scopes when it sends none", async ({
+    request,
+  }) => {
+    // The notes service has `notes:read` as its default scope, so a request that
+    // omits `scope` is read as asking for it.
+    const issued = await clientCredentials(request, {
+      issuer: NOTES_ISSUER,
+      clientId: NOTES_SEED.serviceClientId,
+      secret: NOTES_SEED.serviceSecret,
+    });
+    expect(issued.status()).toBe(200);
+    const { access_token: token, scope } = (await issued.json()) as {
+      access_token: string;
+      scope: string;
+    };
+    expect(scope).toBe("notes:read");
+
+    const response = await request.get(NOTES_API, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(response.status()).toBe(200);
   });
 
   test("refuses a token from a different issuer", async ({ request }) => {
