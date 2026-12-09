@@ -581,6 +581,24 @@ describeWithDatabase("an OAuth / OpenID Connect endpoint", () => {
         defaultScopesApplied: true,
       });
 
+      // A refresh keeps the scopes of the grant it refreshes, so the defaults are
+      // not simulated for one.
+      const refreshed = await adminJson<{
+        scope: string;
+        defaultScopesApplied: boolean;
+      }>(stack, "POST", endpointPath(stack, "/policies/simulate"), {
+        credential: { cookie: await stack.signIn() },
+        body: {
+          clientId: client.clientId,
+          requestedScopes: "",
+          grantType: "refresh_token",
+        },
+      });
+      expect(refreshed).toMatchObject({
+        scope: "",
+        defaultScopesApplied: false,
+      });
+
       // With the defaults cleared, the same request is refused as it always was.
       await adminJson(
         stack,

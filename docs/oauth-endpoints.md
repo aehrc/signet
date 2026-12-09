@@ -121,7 +121,8 @@ admin API or by editing the client afterwards.
 The `authorize.requested` audit event, or the `token.issued` event for the client
 credentials grant, carries `defaultScopesApplied: true` when the defaults were
 used. The console's policy simulator, given no scopes, simulates a client's
-defaults and says that it did.
+defaults and says that it did, except for the refresh grant, which never uses
+them.
 
 A SMART on FHIR endpoint's clients cannot have default scopes, because SMART App
 Launch requires an app to request its scopes. The admin API refuses them there.

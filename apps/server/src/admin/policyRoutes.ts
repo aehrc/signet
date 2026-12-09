@@ -300,10 +300,13 @@ export function registerPolicyRoutes(
       }
 
       // A client with default scopes is simulated with them when no scope is given,
-      // as the authorization and token endpoints would read the same request.
+      // as the authorization and token endpoints would read the same request. A
+      // refresh is the exception: the refresh grant keeps the scopes of the grant
+      // it refreshes and never reads the defaults, so neither does its simulation.
+      const grantType = body.grantType ?? "authorization_code";
       const resolvedScope = resolveScopeParameter(
         body.requestedScopes,
-        client.defaultScopes,
+        grantType === "refresh_token" ? [] : client.defaultScopes,
       );
       const parsed = parseScopes(resolvedScope?.scope ?? "", endpoint.kind);
       const result = simulateIssuance({
@@ -314,7 +317,7 @@ export function registerPolicyRoutes(
           user: user === undefined ? null : toEvaluationUser(user),
           requested: parsed.scopes,
           context: toLaunchContext(body.context ?? {}),
-          grantType: body.grantType ?? "authorization_code",
+          grantType,
         },
         issuance: {
           jti: crypto.randomUUID(),
