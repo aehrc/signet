@@ -405,7 +405,7 @@ SVG containing script is accepted, but the script does not run - not inside the 
 Every endpoint's discovery documents - `openid-configuration`, and
 `smart-configuration` on a SMART endpoint - carry the tenant's name as
 `display_name`, whether or not the tenant has a logo. A relying party uses it to
-label its sign-in button, as in "Sign in with Grimes Family". The field is defined
+label its sign-in button, as in "Sign in with Acme Health". The field is defined
 by [OpenID Federation 1.0, section 5.2.2](https://openid.net/specs/openid-federation-1_0.html#name-oauth-authorization-server-)
 and registered in the [IANA OAuth Authorization Server Metadata
 registry](https://www.iana.org/assignments/oauth-parameters/oauth-parameters.xhtml#authorization-server-metadata).

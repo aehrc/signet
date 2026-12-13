@@ -667,14 +667,14 @@ describe("display_name", () => {
     describe(document, () => {
       it("advertises the name it is given", () => {
         expect(
-          build(config(), { displayName: "Grimes Family" }).display_name,
-        ).toBe("Grimes Family");
+          build(config(), { displayName: "Acme Health" }).display_name,
+        ).toBe("Acme Health");
       });
 
       it("trims surrounding whitespace from the name", () => {
         expect(
-          build(config(), { displayName: "  Grimes Family " }).display_name,
-        ).toBe("Grimes Family");
+          build(config(), { displayName: "  Acme Health " }).display_name,
+        ).toBe("Acme Health");
       });
 
       it("omits the field when no name is given", () => {
@@ -689,11 +689,11 @@ describe("display_name", () => {
 
       it("does not disturb the fields that come from the endpoint's rules", () => {
         const built = build(config(), {
-          displayName: "Grimes Family",
+          displayName: "Acme Health",
           acceptsVouchedRegistration: true,
         });
         expect(built.registration_endpoint).toBe(URLS.registration);
-        expect(built.display_name).toBe("Grimes Family");
+        expect(built.display_name).toBe("Acme Health");
       });
     });
   }

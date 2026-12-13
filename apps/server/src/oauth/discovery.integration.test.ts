@@ -235,14 +235,14 @@ describeWithDatabase("the provider's display name", () => {
     const cookie = await stack.signIn();
     await adminJson(stack, "PATCH", tenantPath(stack), {
       credential: { cookie },
-      body: { name: "Grimes Family" },
+      body: { name: "Acme Health" },
     });
 
     expect(await displayName(issuerPath(stack), "openid-configuration")).toBe(
-      "Grimes Family",
+      "Acme Health",
     );
     expect(await displayName(issuerPath(stack), "smart-configuration")).toBe(
-      "Grimes Family",
+      "Acme Health",
     );
   });
 });
