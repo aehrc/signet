@@ -11,6 +11,7 @@ import { deriveCapabilities } from "./capabilities.js";
 import { endpointUrls, normaliseIssuer } from "./endpoints.js";
 
 import type {
+  DiscoveryPresentationOptions,
   DiscoveryRuleOptions,
   EndpointCapabilityConfig,
   OpenIdConfiguration,
@@ -136,6 +137,20 @@ function smartGrantTypes(
 }
 
 /**
+ * The `display_name` field, or nothing.
+ *
+ * Trimmed, and omitted when blank: a relying party that labels its sign-in button
+ * with this would otherwise show an empty label, and one that falls back to its
+ * own wording when the field is absent should be allowed to.
+ */
+function displayNameField(options: DiscoveryPresentationOptions): {
+  readonly display_name?: string;
+} {
+  const name = options.displayName?.trim() ?? "";
+  return name === "" ? {} : { display_name: name };
+}
+
+/**
  * Builds the `.well-known/smart-configuration` document.
  *
  * Conditional fields are omitted entirely rather than emitted as `undefined`,
@@ -143,15 +158,16 @@ function smartGrantTypes(
  * to tell a deliberately unsupported feature from a broken server.
  *
  * @param config - The endpoint configuration.
- * @param rules - What the endpoint's opt-in rules say. Omitted means none of
- *   them are in force, which is the refusing default: an endpoint that has not
- *   been asked about its trust anchor advertises no registration endpoint.
+ * @param rules - What the endpoint's opt-in rules say, and the name the provider
+ *   is presented under. Omitted means none of the rules are in force, which is
+ *   the refusing default: an endpoint that has not been asked about its trust
+ *   anchor advertises no registration endpoint.
  * @returns The document to serve.
  * @see https://hl7.org/fhir/smart-app-launch/conformance.html
  */
 export function buildSmartConfiguration(
   config: EndpointCapabilityConfig,
-  rules: DiscoveryRuleOptions = {},
+  rules: DiscoveryRuleOptions & DiscoveryPresentationOptions = {},
 ): SmartConfiguration {
   const urls = endpointUrls(config.issuer);
   const methods = smartAuthMethods(config);
@@ -200,6 +216,7 @@ export function buildSmartConfiguration(
     ...(config.userAccessBrandIdentifier === undefined
       ? {}
       : { user_access_brand_identifier: config.userAccessBrandIdentifier }),
+    ...displayNameField(rules),
   };
 }
 
@@ -211,8 +228,8 @@ export function buildSmartConfiguration(
  * completely even for endpoints whose primary purpose is not single sign-on.
  *
  * @param config - The endpoint configuration.
- * @param options - What the document should say about this endpoint's keys, and
- *   what its opt-in rules say.
+ * @param options - What the document should say about this endpoint's keys, what
+ *   its opt-in rules say, and the name the provider is presented under.
  * @param options.signingAlgorithms - The algorithms of the keys the endpoint
  *   publishes, in advertisement order. Omit for an endpoint with none, which
  *   falls back to the pair SMART names.
@@ -221,9 +238,10 @@ export function buildSmartConfiguration(
  */
 export function buildOpenIdConfiguration(
   config: EndpointCapabilityConfig,
-  options: DiscoveryRuleOptions & {
-    readonly signingAlgorithms?: readonly string[];
-  } = {},
+  options: DiscoveryRuleOptions &
+    DiscoveryPresentationOptions & {
+      readonly signingAlgorithms?: readonly string[];
+    } = {},
 ): OpenIdConfiguration {
   const urls = endpointUrls(config.issuer);
   const grants: string[] = [...smartGrantTypes(config)];
@@ -261,5 +279,6 @@ export function buildOpenIdConfiguration(
     token_endpoint_auth_methods_supported: oidcAuthMethods(config),
     code_challenge_methods_supported: CODE_CHALLENGE_METHODS,
     claims_supported: CLAIMS_SUPPORTED[config.kind],
+    ...displayNameField(options),
   };
 }

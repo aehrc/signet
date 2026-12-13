@@ -160,6 +160,13 @@ The endpoint serves `{iss}/.well-known/openid-configuration` and answers
 developer portal both point at the OpenID configuration. The portal refuses a
 request carrying a launch URI or a scope that is not an RFC 6749 scope-token.
 
+The document carries `display_name`, set to the tenant's name, so that a relying
+party can label its sign-in button with the provider it sends people to. The field
+is defined by [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html#name-oauth-authorization-server-)
+and registered in the IANA OAuth Authorization Server Metadata registry. Renaming
+the tenant changes it in the next document served; see "The tenant's name in
+discovery" in [operations.md](operations.md).
+
 ### What is not available
 
 - EHR launch, `/launch-context`, a client's launch URI and the console's launch

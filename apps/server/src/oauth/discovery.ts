@@ -20,7 +20,10 @@
  * Caching is short and explicit. A discovery document that a resource server has
  * cached for a day is a day during which a rotated key or a withdrawn capability
  * has not taken effect; five minutes keeps the documents cheap to serve without
- * making a configuration change effectively irreversible.
+ * making a configuration change effectively irreversible. Signet itself caches
+ * nothing here: the endpoint and its tenant are read on every request, so a
+ * change in the console - a renamed tenant included - is in the next document
+ * served.
  *
  * Author: John Grimes
  */
@@ -96,7 +99,7 @@ async function discoveryRules(
  */
 export function smartConfigurationHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
-    const { endpoint, issuer } = c.get("issuer");
+    const { endpoint, issuer, tenant } = c.get("issuer");
     if (endpoint.kind !== "smart") {
       return c.json(
         {
@@ -110,7 +113,10 @@ export function smartConfigurationHandler(context: ServerContext) {
     const rules = await discoveryRules(context, c);
     c.header("Cache-Control", CACHE_CONTROL);
     return c.json(
-      buildSmartConfiguration(toCapabilityConfig(endpoint, issuer), rules),
+      buildSmartConfiguration(toCapabilityConfig(endpoint, issuer), {
+        ...rules,
+        displayName: tenant.name,
+      }),
     );
   };
 }
@@ -130,7 +136,7 @@ export function smartConfigurationHandler(context: ServerContext) {
  */
 export function openIdConfigurationHandler(context: ServerContext) {
   return async (c: Context<SignetEnvironment>) => {
-    const { endpoint, issuer, scope } = c.get("issuer");
+    const { endpoint, issuer, scope, tenant } = c.get("issuer");
     const keys = await withTenantScope(context.db, scope, (bound) =>
       listPublishableEndpointKeys(bound),
     );
@@ -139,6 +145,7 @@ export function openIdConfigurationHandler(context: ServerContext) {
     return c.json(
       buildOpenIdConfiguration(toCapabilityConfig(endpoint, issuer), {
         ...rules,
+        displayName: tenant.name,
         signingAlgorithms: advertisedAlgorithms(keys),
       }),
     );

@@ -654,3 +654,47 @@ describe("buildOpenIdConfiguration", () => {
     });
   });
 });
+
+describe("display_name", () => {
+  // Both documents answer the same question the same way, so a relying party
+  // that reads either one shows the same name.
+  const builders = [
+    ["smart-configuration", buildSmartConfiguration],
+    ["openid-configuration", buildOpenIdConfiguration],
+  ] as const;
+
+  for (const [document, build] of builders) {
+    describe(document, () => {
+      it("advertises the name it is given", () => {
+        expect(
+          build(config(), { displayName: "Acme Health" }).display_name,
+        ).toBe("Acme Health");
+      });
+
+      it("trims surrounding whitespace from the name", () => {
+        expect(
+          build(config(), { displayName: "  Acme Health " }).display_name,
+        ).toBe("Acme Health");
+      });
+
+      it("omits the field when no name is given", () => {
+        expect(Object.keys(build(config()))).not.toContain("display_name");
+      });
+
+      it("omits the field for a blank name, rather than advertising it empty", () => {
+        const built = build(config(), { displayName: "   " });
+        expect(Object.keys(built)).not.toContain("display_name");
+        expect(emptyValuedKeys(built)).toEqual([]);
+      });
+
+      it("does not disturb the fields that come from the endpoint's rules", () => {
+        const built = build(config(), {
+          displayName: "Acme Health",
+          acceptsVouchedRegistration: true,
+        });
+        expect(built.registration_endpoint).toBe(URLS.registration);
+        expect(built.display_name).toBe("Acme Health");
+      });
+    });
+  }
+});

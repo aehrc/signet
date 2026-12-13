@@ -17,6 +17,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
+import { adminJson, tenantPath } from "../test/adminApi.js";
 import { issuerPath } from "../test/flows.js";
 import { createTestStack, testDatabaseUrl } from "../test/harness.js";
 
@@ -190,5 +191,58 @@ describeWithDatabase("an endpoint with capabilities turned off", () => {
     // `issuer` is required only for `sso-openid-connect`; an endpoint that issues no
     // ID tokens must not read as an OIDC provider.
     expect(document.issuer).toBeUndefined();
+  });
+});
+
+describeWithDatabase("the provider's display name", () => {
+  let stack: TestStack;
+
+  beforeAll(async () => {
+    stack = await createTestStack();
+  });
+
+  afterAll(async () => {
+    await stack.close();
+  });
+
+  /** The `display_name` a discovery document under `base` advertises now. */
+  async function displayName(
+    base: string,
+    document: "openid-configuration" | "smart-configuration",
+  ): Promise<unknown> {
+    const response = await stack.app.request(`${base}/.well-known/${document}`);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as Record<string, unknown>)["display_name"];
+  }
+
+  it("advertises the tenant's name in both documents", async () => {
+    expect(await displayName(issuerPath(stack), "openid-configuration")).toBe(
+      stack.tenant.name,
+    );
+    expect(await displayName(issuerPath(stack), "smart-configuration")).toBe(
+      stack.tenant.name,
+    );
+  });
+
+  it("advertises it on an OAuth / OpenID Connect endpoint", async () => {
+    const oauth = await stack.addEndpoint({ slug: "sso", kind: "oauth" });
+    expect(await displayName(issuerPath(oauth), "openid-configuration")).toBe(
+      stack.tenant.name,
+    );
+  });
+
+  it("follows a rename of the tenant without a restart", async () => {
+    const cookie = await stack.signIn();
+    await adminJson(stack, "PATCH", tenantPath(stack), {
+      credential: { cookie },
+      body: { name: "Acme Health" },
+    });
+
+    expect(await displayName(issuerPath(stack), "openid-configuration")).toBe(
+      "Acme Health",
+    );
+    expect(await displayName(issuerPath(stack), "smart-configuration")).toBe(
+      "Acme Health",
+    );
   });
 });

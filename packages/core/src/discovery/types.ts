@@ -146,6 +146,25 @@ export interface DiscoveryRuleOptions {
 }
 
 /**
+ * How the provider presents itself to the people signing in through it.
+ *
+ * Separate from {@link DiscoveryRuleOptions} because none of it decides what the
+ * endpoint will do: it is a label, read from the tenant rather than from the
+ * endpoint or its rules.
+ */
+export interface DiscoveryPresentationOptions {
+  /**
+   * The tenant's name, advertised as `display_name`.
+   *
+   * A relying party uses it to label its sign-in button. Absent or blank means
+   * the field is omitted, since an empty name labels nothing.
+   *
+   * @see https://openid.net/specs/openid-federation-1_0.html#name-oauth-authorization-server-
+   */
+  readonly displayName?: string;
+}
+
+/**
  * The `.well-known/smart-configuration` document.
  *
  * `authorization_endpoint` is required when either launch mode is supported;
@@ -184,6 +203,15 @@ export interface SmartConfiguration {
   }[];
   readonly user_access_brand_bundle?: string;
   readonly user_access_brand_identifier?: string;
+  /**
+   * A human-readable name of the provider, to be presented to the end user.
+   *
+   * Defined by OpenID Federation 1.0 and registered in the IANA OAuth
+   * Authorization Server Metadata registry. Signet sets it to the tenant's name.
+   *
+   * @see https://openid.net/specs/openid-federation-1_0.html#name-oauth-authorization-server-
+   */
+  readonly display_name?: string;
 }
 
 /**
@@ -210,4 +238,13 @@ export interface OpenIdConfiguration {
   readonly token_endpoint_auth_methods_supported: readonly TokenEndpointAuthMethod[];
   readonly code_challenge_methods_supported: readonly "S256"[];
   readonly claims_supported?: readonly string[];
+  /**
+   * A human-readable name of the provider, to be presented to the end user.
+   *
+   * Defined by OpenID Federation 1.0 and registered in the IANA OAuth
+   * Authorization Server Metadata registry. Signet sets it to the tenant's name.
+   *
+   * @see https://openid.net/specs/openid-federation-1_0.html#name-oauth-authorization-server-
+   */
+  readonly display_name?: string;
 }
