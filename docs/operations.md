@@ -400,6 +400,23 @@ media type is decided from the file's bytes rather than from the upload's
 SVG containing script is accepted, but the script does not run - not inside the pages'
 `<img>`, and not when the logo's URL is opened directly.
 
+### The tenant's name in discovery
+
+Every endpoint's discovery documents - `openid-configuration`, and
+`smart-configuration` on a SMART endpoint - carry the tenant's name as
+`display_name`, whether or not the tenant has a logo. A relying party uses it to
+label its sign-in button, as in "Sign in with Grimes Family". The field is defined
+by [OpenID Federation 1.0, section 5.2.2](https://openid.net/specs/openid-federation-1_0.html#name-oauth-authorization-server-)
+and registered in the [IANA OAuth Authorization Server Metadata
+registry](https://www.iana.org/assignments/oauth-parameters/oauth-parameters.xhtml#authorization-server-metadata).
+Leading and trailing whitespace is trimmed, and a name that is blank is left out.
+
+Renaming the tenant with `PATCH /api/v1/tenants/{tenant}` and a `name` needs no
+restart. Signet reads the
+tenant on every discovery request and caches nothing itself, so the next document
+served carries the new name. A relying party that honours
+`Cache-Control: public, max-age=300` sees it within five minutes.
+
 ## Passkeys on console accounts
 
 A console user may register up to ten WebAuthn passkeys and thereafter sign in with
