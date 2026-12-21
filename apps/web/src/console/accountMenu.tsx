@@ -68,7 +68,7 @@ export function AccountMenu({
       trigger={
         <>
           <CircleUserIcon className="mere-icon" />
-          <span className="signet-account-label">{label}</span>
+          <span className="signet-account-label signet-truncate">{label}</span>
         </>
       }
       end

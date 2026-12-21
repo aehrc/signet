@@ -171,7 +171,7 @@ export function PatternField({
 
       {/* The pattern as it will be stored. It may break between any two
           characters because it is one word with nothing in it to break at, and
-          a long resource type would otherwise put it past the edge of the card. */}
+          a long resource type would otherwise put it past the edge of the panel. */}
       <p className="mere-hint signet-mono signet-chip">{value}</p>
 
       {/* A datalist rather than a select: FHIR has around 150 resource types, and

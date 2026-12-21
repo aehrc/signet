@@ -99,7 +99,7 @@ a first contribution most often runs into:
 - **The web app is built on Mere**, a design system of plain CSS tokens and
   `mere-` component classes over semantic HTML.
   Mere's stylesheets are copied unchanged into `apps/web/design-system/`; do
-  not edit them. Signet's own CSS lives beside the code it styles, uses
+  not edit them. Signet's own CSS is `apps/web/src/styles.css`, uses
   `signet-` classes, and takes every colour and size from a Mere token -
   `bun run lint` fails on a literal (`scripts/checkTokens.mjs`). Icons are
   [Lucide](https://lucide.dev), through `lucide-react`.

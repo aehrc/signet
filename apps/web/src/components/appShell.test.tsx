@@ -27,7 +27,7 @@ function renderShell(): string {
       <AppShell
         title="Demo tenant"
         home="/t/demo"
-        navbarEnd={<button type="button">Account</button>}
+        topbarEnd={<button type="button">Account</button>}
         navigation={
           <>
             <NavItem to="/t/demo" end icon={<svg />}>

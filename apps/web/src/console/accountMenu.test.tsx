@@ -36,7 +36,7 @@ describe("AccountMenu", () => {
     // accessible name still names the account.
     expect(markup).toContain("lucide-circle-user");
     expect(markup).toContain(
-      '<span class="signet-account-label">alex@example.org</span>',
+      '<span class="signet-account-label signet-truncate">alex@example.org</span>',
     );
   });
 

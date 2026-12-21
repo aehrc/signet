@@ -158,7 +158,7 @@ export function MenuButton({
         }}
         onKeyDown={onTriggerKeyDown}
       >
-        <span className="signet-truncate">{trigger}</span>
+        {trigger}
         <ChevronDownIcon className="mere-icon" />
       </button>
       {/* The keys belong to the menu as a whole, so they are handled where they

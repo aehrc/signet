@@ -61,7 +61,7 @@ export function ConsoleLayout() {
   const { tenant } = useParams<{ tenant?: string }>();
   const [passkeysOpen, setPasskeysOpen] = useState(false);
   // Read before anybody is known to be a member, but provided only once they are:
-  // the sidebar of a tenant the caller cannot see stays Signet's.
+  // the top bar of a tenant the caller cannot see stays Signet's.
   const branding = useTenantBranding(tenant);
 
   if (session.isPending) {
@@ -113,7 +113,7 @@ export function ConsoleLayout() {
       <AppShell
         title={membership.name ?? tenant}
         home={tenantRoute(tenant)}
-        navbarEnd={
+        topbarEnd={
           <>
             {tenants.length > 1 ? (
               <TenantSwitcher tenant={tenant} tenants={tenants} />
@@ -189,7 +189,7 @@ export function ConsoleLayout() {
 }
 
 /**
- * The navbar control that moves between the tenants a person belongs to.
+ * The top bar control that moves between the tenants a person belongs to.
  *
  * Exported, and a component rather than markup inside {@link ConsoleLayout},
  * because it is the console's only form control outside `components/fields.js`.

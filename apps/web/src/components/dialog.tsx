@@ -43,6 +43,14 @@ export function Dialog({ title, onClose, children }: Readonly<DialogProps>) {
     // `showModal()` on an open dialog throws.
     if (dialog.current?.open === false) {
       dialog.current.showModal();
+      // Mere asks for the first field to take focus. React drops `autofocus`,
+      // so it is focused here; with no field, `showModal()` has already focused
+      // the first control, which is Close - the least destructive one.
+      dialog.current
+        .querySelector<HTMLElement>(
+          ".mere-dialog-body :is(input, select, textarea)",
+        )
+        ?.focus();
     }
   }, []);
 

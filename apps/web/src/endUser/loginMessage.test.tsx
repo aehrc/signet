@@ -42,7 +42,7 @@ describe("LoginMessage", () => {
     expect(markup).toContain("&lt;img");
   });
 
-  it("lets a long address wrap rather than widen the card", () => {
+  it("lets a long address wrap rather than widen the panel", () => {
     // A form URL or a long email address is one word with nothing to break at,
     // so on a phone the whole sign-in page would scroll sideways unless it may
     // break anywhere. `signet-message` sets `overflow-wrap: anywhere`.

@@ -38,7 +38,7 @@ interface AppShellProps {
   /** {@link NavItem}s, laid out as a side navigation or a bottom bar. */
   readonly navigation?: ReactNode;
   /** Rendered at the end of the top bar: tenant switcher, account menu. */
-  readonly navbarEnd?: ReactNode;
+  readonly topbarEnd?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -51,7 +51,7 @@ export function AppShell({
   title,
   home,
   navigation,
-  navbarEnd,
+  topbarEnd,
   children,
 }: Readonly<AppShellProps>) {
   const brand = (
@@ -71,8 +71,8 @@ export function AppShell({
             {brand}
           </Link>
         )}
-        {navbarEnd === undefined ? null : (
-          <div className="mere-topbar-end">{navbarEnd}</div>
+        {topbarEnd === undefined ? null : (
+          <div className="mere-topbar-end">{topbarEnd}</div>
         )}
       </header>
       <div className="mere-shell-body">
