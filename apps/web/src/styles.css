@@ -343,6 +343,20 @@
   align-self: flex-start;
 }
 
+/*
+ * An audit event's dotted action name, beneath its description. A flex column
+ * stretches its children, which would draw the code's box across the whole
+ * column; this one takes its own width, at the hint's size and colour. It does
+ * not break at a hyphen either, which would split the name a reader types into
+ * the Actions filter and fill the column with a two-line box.
+ */
+.signet-audit-action {
+  align-self: flex-start;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 /* Decided registration requests: one row each, divided by a rule. */
 .signet-decided {
   display: flex;
