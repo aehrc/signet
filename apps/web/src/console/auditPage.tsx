@@ -108,14 +108,14 @@ export function AuditPage() {
         <div className="signet-cell">
           <span>{event.actorType}</span>
           {event.actorId === null ? null : (
-            <code>
+            <span>
               {truncate(
                 typeof event.detail["actorDisplayName"] === "string"
                   ? event.detail["actorDisplayName"]
                   : event.actorId,
                 28,
               )}
-            </code>
+            </span>
           )}
         </div>
       ),
@@ -130,7 +130,7 @@ export function AuditPage() {
           <div className="signet-cell">
             <span>{event.targetType}</span>
             {event.targetId === null ? null : (
-              <code>{truncate(event.targetId, 24)}</code>
+              <span>{truncate(event.targetId, 24)}</span>
             )}
           </div>
         ),
@@ -277,13 +277,13 @@ function AuditDetail({ event }: Readonly<{ readonly event: AuditEventView }>) {
   return (
     <div className="signet-cell">
       {entries.map(([key, value]) => (
-        <code key={key}>
+        <span key={key}>
           <span className="signet-muted">{key}</span>{" "}
           {truncate(
             typeof value === "string" ? value : JSON.stringify(value),
             36,
           )}
-        </code>
+        </span>
       ))}
     </div>
   );

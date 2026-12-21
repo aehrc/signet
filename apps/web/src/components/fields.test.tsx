@@ -99,17 +99,6 @@ describe("TextAreaField", () => {
     );
     expect(attributeOf(markup, "textarea", "class")).toBe("mere-textarea");
   });
-
-  it("sets a monospace value in the code face", () => {
-    // Only the face changes: the size stays the input size, so a phone does not
-    // zoom the page when the field takes focus.
-    const markup = renderToStaticMarkup(
-      <TextAreaField label="URIs" value="" onChange={ignore} monospace />,
-    );
-    expect(attributeOf(markup, "textarea", "class")).toBe(
-      "mere-textarea signet-mono",
-    );
-  });
 });
 
 describe("SelectField", () => {

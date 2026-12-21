@@ -63,9 +63,9 @@ export function EndpointsPage() {
       key: "name",
       header: "Endpoint",
       cell: (endpoint) => (
-        <div className="signet-name-cell">
+        <div className="signet-cell">
           <Link to={endpointRoute(tenant, endpoint.slug)}>{endpoint.name}</Link>
-          <span className="mere-hint signet-mono">{endpoint.slug}</span>
+          <span className="mere-hint">{endpoint.slug}</span>
         </div>
       ),
     },
@@ -81,7 +81,7 @@ export function EndpointsPage() {
     {
       key: "audience",
       header: "Audience",
-      cell: (endpoint) => <code>{endpoint.audience}</code>,
+      cell: (endpoint) => endpoint.audience,
     },
     {
       key: "mode",

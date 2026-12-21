@@ -127,7 +127,7 @@ export function UserDetailPage() {
 
       <PageHeader
         title={current.displayName}
-        description={<code>{current.username}</code>}
+        description={current.username}
         actions={
           <>
             {current.isPersona ? (
@@ -149,9 +149,7 @@ export function UserDetailPage() {
         description="The username is not editable: stored consents and the audit trail name the person by it."
       >
         <DetailList>
-          <DetailRow label="Username">
-            <code>{current.username}</code>
-          </DetailRow>
+          <DetailRow label="Username">{current.username}</DetailRow>
           <DetailRow label="Kind">
             {current.isPersona
               ? "Persona - chosen from a picker at sign-in, has no password"

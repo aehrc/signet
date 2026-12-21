@@ -132,7 +132,7 @@ function EndpointAccessRow({
         <div className="signet-heading">
           <h3>{endpoint.name}</h3>
           <p className="mere-hint signet-meta">
-            <code>{endpoint.slug}</code>
+            <span>{endpoint.slug}</span>
             <span>{endpointKindLabel(endpoint.kind)}</span>
             <span>signs in with {endpoint.authMode}</span>
           </p>

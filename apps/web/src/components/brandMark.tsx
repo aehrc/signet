@@ -13,11 +13,6 @@ import { use } from "react";
 
 import { BrandingContext } from "./brandingContext.js";
 
-interface BrandMarkProps {
-  /** Sized to sit in the top bar rather than above a centred panel. */
-  readonly small?: boolean;
-}
-
 /**
  * The tenant's logo, or the Signet wordmark when the page carries no branding.
  * Which applies is read from {@link BrandingContext}.
@@ -28,24 +23,21 @@ interface BrandMarkProps {
  *
  * @returns The mark in a box of fixed height.
  */
-export function BrandMark({ small = false }: Readonly<BrandMarkProps>) {
+export function BrandMark() {
   const branding = use(BrandingContext);
-  const box = small
-    ? "signet-brand-mark signet-brand-mark-small"
-    : "signet-brand-mark";
 
   if (branding === undefined) {
-    return <div className={box} aria-hidden="true" />;
+    return <div className="signet-brand-mark" aria-hidden="true" />;
   }
   if (branding === null) {
     return (
-      <div className={box}>
+      <div className="signet-brand-mark">
         <span className="signet-wordmark">Signet</span>
       </div>
     );
   }
   return (
-    <div className={box}>
+    <div className="signet-brand-mark">
       <picture>
         {branding.darkLogoUrl === null ? null : (
           <source

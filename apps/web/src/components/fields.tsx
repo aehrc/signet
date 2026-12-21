@@ -179,7 +179,6 @@ interface TextAreaFieldProps {
   readonly hint?: ReactNode;
   readonly error?: string | undefined;
   readonly rows?: number;
-  readonly monospace?: boolean;
   readonly disabled?: boolean | undefined;
 }
 
@@ -191,7 +190,6 @@ export function TextAreaField({
   hint,
   error,
   rows = 4,
-  monospace,
   disabled,
 }: Readonly<TextAreaFieldProps>) {
   return (
@@ -200,9 +198,7 @@ export function TextAreaField({
         <textarea
           {...stringControlProps(frame, value, onChange, disabled)}
           rows={rows}
-          className={
-            monospace === true ? "mere-textarea signet-mono" : "mere-textarea"
-          }
+          className="mere-textarea"
         />
       )}
     </FieldFrame>
@@ -426,7 +422,6 @@ export function ListField({
       error={error}
       rows={rows}
       disabled={disabled}
-      monospace
     />
   );
 }

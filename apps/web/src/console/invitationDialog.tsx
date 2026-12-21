@@ -77,7 +77,7 @@ export function InvitationDialog({
         {formatInstant(invitation.expiresAt)}. It is shown only now: Signet
         keeps a hash of it, so a lost link is replaced, not recovered.
       </p>
-      <code className="signet-chip">{invitation.url}</code>
+      <p className="signet-wrap">{invitation.url}</p>
 
       <TextField
         label="Email address"

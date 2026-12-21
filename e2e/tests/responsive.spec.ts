@@ -715,13 +715,12 @@ test.describe("console surfaces", () => {
       await expectWithinViewport(page, value);
     }
 
-    // One chip holding a 158-character redirect URI. `Chips` wraps between chips,
-    // which does nothing for a list of one long one - so the chip itself has to
-    // break, and this is the assertion that says so.
+    // A 158-character redirect URI, one per line. A line holding one long word has
+    // to break inside it, and this is the assertion that says so.
     const redirectUris = pending
       .locator("dl > div")
       .filter({ hasText: /^Redirect URIs/ })
-      .locator("code");
+      .locator("dd > .signet-cell > span");
     await expectWithinViewport(page, redirectUris.last());
 
     // And the decided half of the page, whose only content is a refusal the seed
@@ -1129,7 +1128,7 @@ test.describe("dense tools", () => {
     await expect(
       minted.getByRole("button", { name: "Copy launch handle" }),
     ).toBeVisible();
-    const url = minted.locator("code").last();
+    const url = minted.locator(".signet-copyable > span").last();
     await expect(url).toContainText("launch=");
     await expectWithinViewport(page, url);
     await expectUsableOnAPhone(page);

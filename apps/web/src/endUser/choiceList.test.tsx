@@ -49,9 +49,10 @@ describe("ChoiceList", () => {
     ).toHaveLength(CHOICES.length);
   });
 
-  it("shows the detail beside the label as code that may wrap", () => {
+  it("shows the detail beside the label as text that may wrap", () => {
+    // A reference is an identifier, not code, so it takes the body face.
     expect(markup).toContain(
-      '<code class="signet-choice-detail">Patient/pat-9</code>',
+      '<span class="signet-choice-detail">Patient/pat-9</span>',
     );
     // A choice with no detail has nothing beside its label.
     expect(markup).toContain(">pat-3</button>");

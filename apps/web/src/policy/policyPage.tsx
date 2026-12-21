@@ -485,7 +485,7 @@ function VersionHistory({
       header: "Version",
       cell: (version) => (
         <span className="mere-row">
-          <span className="signet-mono">{version.version}</span>
+          <span>{version.version}</span>
           {version.published ? (
             <StatusBadge tone="success">published</StatusBadge>
           ) : null}

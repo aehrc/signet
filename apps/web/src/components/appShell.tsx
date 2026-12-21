@@ -14,6 +14,9 @@
  * either does not work yet or is not the point. Mere has no layout for the
  * second, so it is composed from a panel and the brand mark.
  *
+ * The top bar names the tenant in text and carries no logo. A logo at the top
+ * bar's height is too small to read, and beside the name it repeats it.
+ *
  * The console has four destinations, which is within the two to five Mere allows
  * a bottom bar: below 48rem the side navigation moves to the foot of the screen,
  * where a thumb reaches it, and there is no drawer to open. Sizing for touch comes
@@ -31,7 +34,7 @@ import { BrandMark } from "./brandMark.js";
 import type { ReactNode } from "react";
 
 interface AppShellProps {
-  /** Shown in the top bar beside the brand mark: the tenant's name. */
+  /** Shown in the top bar: the tenant's name. */
   readonly title: string;
   /** Where the brand and title link to. Omit for a frame with no home. */
   readonly home?: string;
@@ -54,12 +57,7 @@ export function AppShell({
   topbarEnd,
   children,
 }: Readonly<AppShellProps>) {
-  const brand = (
-    <>
-      <BrandMark small />
-      <span className="signet-topbar-title">{title}</span>
-    </>
-  );
+  const brand = <span className="signet-topbar-title">{title}</span>;
 
   return (
     <div className="mere-shell">

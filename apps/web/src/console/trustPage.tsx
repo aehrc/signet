@@ -227,10 +227,10 @@ function AnchorSection({
       >
         {current === null ? (
           <InfoAlert>
-            This endpoint accepts no dynamic client registration. Its{" "}
-            <code>/register</code> address answers 404 and its discovery
-            documents advertise none. Naming a trust anchor below is what
-            changes that, and removing it changes it back.
+            This endpoint accepts no dynamic client registration. Its /register
+            address answers 404 and its discovery documents advertise none.
+            Naming a trust anchor below is what changes that, and removing it
+            changes it back.
           </InfoAlert>
         ) : (
           <InfoAlert>
@@ -582,9 +582,7 @@ function PublishedKeys({
       </InfoAlert>
       <ul className="signet-key-list">
         {result.keyIds.map((kid) => (
-          <li key={kid}>
-            <code className="signet-chip">{kid}</code>
-          </li>
+          <li key={kid}>{kid}</li>
         ))}
       </ul>
     </div>

@@ -627,10 +627,9 @@ test.describe("an authenticated operator", () => {
       buffer: logo,
     });
     await expect(page.getByText("Logo uploaded.")).toBeVisible();
-    // The console's own top bar carries it too.
-    await expect(
-      page.getByRole("banner").getByRole("img", { name: "Demo Hospital" }),
-    ).toBeVisible();
+    // The console's top bar names the tenant in text and carries no logo: at its
+    // height a logo is too small to read, and it repeats the name beside it.
+    await expect(page.getByRole("banner").getByRole("img")).toHaveCount(0);
 
     // Reached the way an end user reaches it: an app sending them to /authorize.
     try {

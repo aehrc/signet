@@ -65,11 +65,11 @@ export function ClientsPage() {
       key: "name",
       header: "Client",
       cell: (client) => (
-        <div className="signet-name-cell">
+        <div className="signet-cell">
           <Link to={clientRoute(tenant, endpointSlug, client.clientId)}>
             {client.name}
           </Link>
-          <span className="mere-hint signet-mono">{client.clientId}</span>
+          <span className="mere-hint">{client.clientId}</span>
         </div>
       ),
     },
@@ -77,7 +77,7 @@ export function ClientsPage() {
       key: "type",
       header: "Authentication",
       cell: (client) => (
-        <div className="signet-name-cell">
+        <div className="signet-cell">
           <span>{clientTypeLabel(client.clientType)}</span>
           {client.clientType === "confidential-symmetric" &&
           !client.hasSecret ? (

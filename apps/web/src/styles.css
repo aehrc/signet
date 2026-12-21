@@ -93,26 +93,20 @@
   }
 }
 
-.signet-brand-mark-small {
-  block-size: var(--size-control);
-}
-
 .signet-wordmark {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-xl);
 }
 
-.signet-brand-mark-small .signet-wordmark {
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-lg);
-}
-
 /* --- Frames --- */
 
-/* The brand mark and the tenant's name, which is cut off rather than wrapped. */
+/*
+ * The tenant's name, which is cut off rather than wrapped. It is the link home, so
+ * it keeps a control's height - 44px on a touch screen - now that no logo sets it.
+ */
 .signet-topbar-brand {
-  gap: var(--space-3);
+  min-block-size: var(--size-control);
   min-inline-size: 0;
 }
 
@@ -148,7 +142,7 @@
   align-items: center;
   gap: var(--space-2);
 
-  & code {
+  & > span {
     flex: 1;
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -313,12 +307,24 @@
 
 /* --- Users, audit, requests and tenant settings --- */
 
-/* A table cell holding a value with a second line beneath it, such as a name and its username. */
+/*
+ * A table cell holding a value with a second line beneath it: a record's name over
+ * its identifier, or a value over the detail that qualifies it.
+ */
 .signet-cell {
   display: flex;
   flex-direction: column;
   gap: var(--space-05);
   min-inline-size: 0;
+}
+
+/*
+ * A link in a table is a control's height with its text centred, which puts space
+ * above the name that the line beneath it does not have. The same space below that
+ * line keeps the two centred in the row.
+ */
+.mere-table .signet-cell:has(> a:first-child) {
+  padding-block-end: calc((var(--size-control) - var(--line-height-md)) / 2);
 }
 
 /* The link back to a list, which takes its own width rather than the page's. */
@@ -465,15 +471,6 @@
 
 /* --- Lists --- */
 
-/* A table's naming cell: the record's name over its identifier, or a value over
-   the detail that qualifies it. */
-.signet-name-cell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-05);
-  min-inline-size: 0;
-}
-
 /* A short title over the value it names, such as an endpoint's issuer. */
 .signet-named-value {
   display: flex;
@@ -494,6 +491,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-wrap: anywhere;
 }
 
 /* --- Forms --- */

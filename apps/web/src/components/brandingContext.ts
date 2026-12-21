@@ -7,9 +7,8 @@
  * The branding a page carries, as React context.
  *
  * Which branding is decided by whoever renders the page: the end-user layout provides
- * the branding of the tenant in the URL, the console provides the branding of the
- * tenant being administered, and anything that provides nothing - the console's
- * sign-in page, which belongs to no tenant - keeps the Signet wordmark. Reading it
+ * the branding of the tenant in the URL, and anything that provides nothing - the
+ * console, whose top bar names the tenant in text - keeps the Signet wordmark. Reading it
  * from context rather than a prop means the shells and headers that draw the mark
  * need not be told about tenants at all.
  *

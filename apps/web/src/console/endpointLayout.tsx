@@ -61,7 +61,7 @@ export function EndpointLayout() {
         title={endpoint.data.name}
         description={
           <>
-            <code>{endpoint.data.issuer}</code>
+            <span>{endpoint.data.issuer}</span>
             {" · "}
             <span>
               {audienceWording(endpoint.data.kind).fronting(

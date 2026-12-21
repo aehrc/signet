@@ -92,9 +92,7 @@ export function EndpointOverviewPage() {
           <DetailRow label="JWKS">
             <CopyableValue value={`${endpoint.issuer}/jwks`} label="JWKS URL" />
           </DetailRow>
-          <DetailRow label="Expected audience">
-            <code>{endpoint.audience}</code>
-          </DetailRow>
+          <DetailRow label="Expected audience">{endpoint.audience}</DetailRow>
           <DetailRow label="Advertised scopes">
             <Chips values={endpoint.scopesSupported} />
           </DetailRow>

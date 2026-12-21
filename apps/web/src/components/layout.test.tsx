@@ -188,7 +188,9 @@ describe("ShownOnce", () => {
   });
 
   it("offers the value with a way to copy it", () => {
-    expect(markup).toContain("<code>s3cr3t</code>");
+    // A secret is a generated identifier, not code, so it is set as text.
+    expect(markup).toContain("<span>s3cr3t</span>");
+    expect(markup).not.toContain("<code");
     expect(markup).toContain('aria-label="Copy Client secret"');
   });
 });
@@ -229,11 +231,13 @@ describe("CopyableValue", () => {
     <CopyableValue value="cardiac-risk" label="client ID" />,
   );
 
-  it("shows the value as code that wraps rather than scrolls", () => {
+  it("shows the value as text that wraps rather than scrolls", () => {
     // A scrolling region would need to be focusable to be reachable from the
-    // keyboard; wrapping needs nothing.
+    // keyboard; wrapping needs nothing. Issuers, URLs and identifiers are not
+    // code, so they take the body face and no code background.
     expect(markup).toContain('class="signet-copyable"');
-    expect(markup).toContain("<code>cardiac-risk</code>");
+    expect(markup).toContain("<span>cardiac-risk</span>");
+    expect(markup).not.toContain("<code");
   });
 
   it("copies with a quiet, small, icon-only button named for the value", () => {
