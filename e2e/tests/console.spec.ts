@@ -634,6 +634,35 @@ test.describe("an authenticated operator", () => {
     }).toPass({ timeout: 60_000 });
   });
 
+  test("clears the audit filters and returns focus to the first one", async ({
+    page,
+  }) => {
+    await page.goto(`${SIGNET}/console/t/demo/audit`);
+    const filters = page.getByRole("search", { name: "Filter audit events" });
+    const clear = filters.getByRole("button", { name: "Clear filters" });
+    await expect(clear).toHaveCount(0);
+
+    // A date nothing can have happened since, so the table empties and the empty
+    // state offers its own way out.
+    await filters.getByLabel("Actions").fill("token.issued");
+    await filters.getByLabel("Since").fill("2099-01-01");
+    await expect(page.getByText("No events match")).toBeVisible();
+    await expect(clear).toBeVisible();
+
+    await page
+      .getByRole("main")
+      .locator(".mere-empty")
+      .getByRole("button", { name: "Clear filters" })
+      .click();
+
+    await expect(filters.getByLabel("Actions")).toHaveValue("");
+    await expect(filters.getByLabel("Since")).toHaveValue("");
+    await expect(clear).toHaveCount(0);
+    await expect(page.getByText("No events match")).toHaveCount(0);
+    // The button that had focus is gone, so focus moves rather than being lost.
+    await expect(filters.getByLabel("Endpoint")).toBeFocused();
+  });
+
   test("puts the tenant's logo on its sign-in page, and takes it off again", async ({
     page,
   }) => {

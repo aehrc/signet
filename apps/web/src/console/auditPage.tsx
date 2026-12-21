@@ -20,26 +20,30 @@
  * Author: John Grimes
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { AuditFilterBar } from "./auditFilterBar.js";
 import { useConsoleContext } from "./useConsole.js";
 import { describeError } from "../api/errors.js";
 import { useAudit, useEndpoints } from "../api/queries.js";
-import { SelectField, TextField } from "../components/fields.js";
 import {
   EmptyState,
   ErrorAlert,
   Loading,
   PageHeader,
-  Panel,
 } from "../components/layout.js";
 import { DataTable } from "../components/table.js";
 import { formatInstant, formatSince, truncate } from "../formatting/values.js";
-import { parseList } from "../forms/lists.js";
+import {
+  auditFilterQuery,
+  isAuditFilterActive,
+  NO_AUDIT_FILTER,
+} from "../forms/auditFilter.js";
 
 import type { AuditQuery } from "../api/paths.js";
 import type { AuditEventView } from "../api/types.js";
 import type { Column } from "../components/table.js";
+import type { AuditFilter } from "../forms/auditFilter.js";
 
 /** How many events a page holds. */
 const PAGE_SIZE = 50;
@@ -49,10 +53,8 @@ export function AuditPage() {
   const { tenant } = useConsoleContext();
   const endpoints = useEndpoints(tenant);
 
-  const [actions, setActions] = useState("");
-  const [actorType, setActorType] = useState("");
-  const [endpointSlug, setEndpointSlug] = useState("");
-  const [from, setFrom] = useState("");
+  const [filter, setFilter] = useState<AuditFilter>(NO_AUDIT_FILTER);
+  const firstFilter = useRef<HTMLSelectElement>(null);
   // Every page visited, so paging back is instant and does not need a second
   // cursor direction from the API.
   const [cursors, setCursors] = useState<readonly (string | undefined)[]>([
@@ -62,21 +64,28 @@ export function AuditPage() {
 
   const query: AuditQuery = {
     limit: PAGE_SIZE,
-    ...(endpointSlug.length === 0 ? {} : { endpointSlug }),
-    ...(actorType.length === 0 ? {} : { actorType }),
-    ...(actions.trim().length === 0 ? {} : { action: parseList(actions) }),
-    ...(from.length === 0 ? {} : { from: new Date(from).toISOString() }),
+    ...auditFilterQuery(filter),
     ...(cursors[pageIndex] === undefined ? {} : { cursor: cursors[pageIndex] }),
   };
 
   const page = useAudit(tenant, query);
   const now = new Date();
+  const filtered = isAuditFilterActive(filter);
 
   /** Resets paging whenever a filter changes: page three of a new filter is not page three. */
-  const changeFilter = (apply: () => void) => {
-    apply();
+  const changeFilter = (next: AuditFilter) => {
+    setFilter(next);
     setCursors([undefined]);
     setPageIndex(0);
+  };
+
+  /**
+   * Clears every filter. Both clear buttons disappear once there is nothing to
+   * clear, so focus moves to the first filter rather than being dropped on the body.
+   */
+  const clearFilters = () => {
+    changeFilter(NO_AUDIT_FILTER);
+    firstFilter.current?.focus();
   };
 
   const columns: readonly Column<AuditEventView>[] = [
@@ -149,56 +158,13 @@ export function AuditPage() {
         description="Every authorization decision and every configuration change, append-only. Nothing in Signet updates or deletes an event."
       />
 
-      <Panel title="Filter">
-        <div className="signet-filters">
-          <SelectField
-            label="Endpoint"
-            value={endpointSlug}
-            onChange={(value) => {
-              changeFilter(() => setEndpointSlug(value));
-            }}
-            options={[
-              { value: "", label: "All endpoints" },
-              ...(endpoints.data ?? []).map((endpoint) => ({
-                value: endpoint.slug,
-                label: endpoint.name,
-              })),
-            ]}
-          />
-          <SelectField
-            label="Actor"
-            value={actorType}
-            onChange={(value) => {
-              changeFilter(() => setActorType(value));
-            }}
-            options={[
-              { value: "", label: "Anyone" },
-              { value: "admin-user", label: "Administrator" },
-              { value: "api-token", label: "Personal access token" },
-              { value: "end-user", label: "End user" },
-              { value: "client", label: "Client" },
-              { value: "system", label: "System" },
-            ]}
-          />
-          <TextField
-            label="Actions"
-            value={actions}
-            onChange={(value) => {
-              changeFilter(() => setActions(value));
-            }}
-            hint="Dotted names, comma-separated. For example token.denied, authorize.denied."
-          />
-          <TextField
-            label="Since"
-            type="text"
-            value={from}
-            onChange={(value) => {
-              changeFilter(() => setFrom(value));
-            }}
-            hint="A date, as 2026-08-01."
-          />
-        </div>
-      </Panel>
+      <AuditFilterBar
+        filter={filter}
+        endpoints={endpoints.data ?? []}
+        onChange={changeFilter}
+        onClear={clearFilters}
+        firstControl={firstFilter}
+      />
 
       {page.isPending ? <Loading /> : null}
       {page.isError ? <ErrorAlert message={describeError(page.error)} /> : null}
@@ -210,10 +176,26 @@ export function AuditPage() {
             rows={page.data.events}
             rowKey={(event) => event.id}
             empty={
-              <EmptyState
-                title="No events match"
-                description="Either nothing has happened in this range, or the filter is narrower than you meant."
-              />
+              filtered ? (
+                <EmptyState
+                  title="No events match"
+                  description="Nothing recorded matches these filters."
+                  action={
+                    <button
+                      type="button"
+                      className="mere-btn"
+                      onClick={clearFilters}
+                    >
+                      Clear filters
+                    </button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title="No events yet"
+                  description="Authorization decisions and configuration changes appear here as they happen."
+                />
+              )
             }
           />
 

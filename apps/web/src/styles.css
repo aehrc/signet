@@ -343,19 +343,6 @@
   align-self: flex-start;
 }
 
-/* The audit filters: side by side while they fit, one per row on a phone. */
-.signet-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4);
-
-  & > * {
-    flex: 1 1 var(--size-menu);
-    min-inline-size: 0;
-  }
-}
-
 /* Decided registration requests: one row each, divided by a rule. */
 .signet-decided {
   display: flex;
