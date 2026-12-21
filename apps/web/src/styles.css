@@ -75,6 +75,16 @@
   align-items: center;
   block-size: calc(var(--space-12) + var(--space-8));
 
+  /*
+   * The <picture> that chooses between the light and dark logo takes no part in
+   * layout, so the image is the flex item and its percentage height resolves
+   * against the box. As a box of its own its height would be indefinite, and the
+   * image would render at its intrinsic size.
+   */
+  & picture {
+    display: contents;
+  }
+
   & img {
     block-size: 100%;
     inline-size: auto;
