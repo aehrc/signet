@@ -67,6 +67,8 @@ test.describe("an invited end user", () => {
       name: `Invitation for ${username}`,
     });
     await expect(dialog).toBeVisible();
+    // Mere's dialog contract: the first field takes focus when it opens.
+    await expect(dialog.getByLabel("Email address")).toBeFocused();
     const url = (await dialog.locator("code").textContent()) ?? "";
     expect(url).toMatch(
       new RegExp(`^${escapeRegExp(`${INVITATION_PAGE}#`)}[A-Za-z0-9_-]+$`),
