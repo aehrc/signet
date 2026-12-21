@@ -9,6 +9,7 @@
 
 import { expect, test } from "@playwright/test";
 
+import { openPasskeyDialog, stubPasskeys } from "../support/console.js";
 import { signIn, startLaunch } from "../support/launch.js";
 import {
   CONSOLE_STORAGE_STATE,
@@ -32,6 +33,20 @@ const CLIENTS = `${SIGNET}/console/t/demo/e/pathling/clients`;
 
 /** The endpoint's overview, which holds the settings and capability forms. */
 const OVERVIEW = `${SIGNET}/console/t/demo/e/pathling`;
+
+/**
+ * As much of an element as reading its computed background needs. The package
+ * names no DOM library, so the shape the callback relies on is declared here.
+ */
+interface Painted {
+  readonly ownerDocument: {
+    readonly defaultView: {
+      readonly getComputedStyle: (element: object) => {
+        readonly backgroundColor: string;
+      };
+    };
+  };
+}
 
 /** A client one of these tests owns for the duration of the test. */
 interface TestClient {
@@ -169,6 +184,27 @@ test.describe("an authenticated operator", () => {
     await expect(
       page.getByText(`${SIGNET}/t/demo/e/pathling`).first(),
     ).toBeVisible();
+  });
+
+  test("fits the passkey table in its dialog without scrolling sideways", async ({
+    page,
+  }) => {
+    // The remove buttons' tooltips are laid out while hidden, and a tooltip centred
+    // on a button in the last column reaches past the table's edge. Inside the
+    // table's scrolling wrap that is enough to make a table that fits scroll
+    // sideways, into empty space.
+    await stubPasskeys(page);
+    await page.goto(`${SIGNET}/console/t/demo`);
+    await openPasskeyDialog(page);
+    const wrap = page.getByRole("region", { name: "Passkeys" });
+    await expect(wrap).toBeVisible();
+
+    // Typed by hand: this package names no DOM library.
+    const overflow = await wrap.evaluate(
+      (element: { scrollWidth: number; clientWidth: number }) =>
+        element.scrollWidth - element.clientWidth,
+    );
+    expect(overflow, "the passkey table scrolls sideways").toBe(0);
   });
 
   test("simulates a token without issuing one", async ({ page }) => {
@@ -612,6 +648,35 @@ test.describe("an authenticated operator", () => {
     }).toPass({ timeout: 60_000 });
   });
 
+  test("clears the audit filters and returns focus to the first one", async ({
+    page,
+  }) => {
+    await page.goto(`${SIGNET}/console/t/demo/audit`);
+    const filters = page.getByRole("search", { name: "Filter audit events" });
+    const clear = filters.getByRole("button", { name: "Clear filters" });
+    await expect(clear).toHaveCount(0);
+
+    // A date nothing can have happened since, so the table empties and the empty
+    // state offers its own way out.
+    await filters.getByLabel("Actions").fill("token.issued");
+    await filters.getByLabel("Since").fill("2099-01-01");
+    await expect(page.getByText("No events match")).toBeVisible();
+    await expect(clear).toBeVisible();
+
+    await page
+      .getByRole("main")
+      .locator(".mere-empty")
+      .getByRole("button", { name: "Clear filters" })
+      .click();
+
+    await expect(filters.getByLabel("Actions")).toHaveValue("");
+    await expect(filters.getByLabel("Since")).toHaveValue("");
+    await expect(clear).toHaveCount(0);
+    await expect(page.getByText("No events match")).toHaveCount(0);
+    // The button that had focus is gone, so focus moves rather than being lost.
+    await expect(filters.getByLabel("Endpoint")).toBeFocused();
+  });
+
   test("puts the tenant's logo on its sign-in page, and takes it off again", async ({
     page,
   }) => {
@@ -659,6 +724,45 @@ test.describe("an authenticated operator", () => {
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page.getByText("Signet", { exact: true })).toBeVisible();
     await expect(page).toHaveTitle("Signet");
+  });
+
+  test("draws each logo preview in its own scheme, whatever the operator's", async ({
+    page,
+  }) => {
+    // Run against the built stylesheet, which is where it once failed: the minifier
+    // rewrote light-dark() into custom properties settled once at the root, so a
+    // preview that set its own colour scheme was still drawn in the page's.
+    const settings = `${SIGNET}/console/t/demo/settings`;
+    const previews = page.locator("figure");
+    // The page's own canvas in one scheme: what that scheme's preview is drawn on.
+    const canvasIn = async (colorScheme: "light" | "dark") => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(settings);
+      return await page
+        .locator("body")
+        .evaluate(
+          (body: Painted) =>
+            body.ownerDocument.defaultView.getComputedStyle(body)
+              .backgroundColor,
+        );
+    };
+    const light = await canvasIn("light");
+    const dark = await canvasIn("dark");
+    // The comparison below is meaningless if the two schemes share a canvas.
+    expect(light).not.toBe(dark);
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(settings);
+      await expect(previews.filter({ hasText: "Light scheme" })).toHaveCSS(
+        "background-color",
+        light,
+      );
+      await expect(previews.filter({ hasText: "Dark scheme" })).toHaveCSS(
+        "background-color",
+        dark,
+      );
+    }
   });
 });
 

@@ -49,6 +49,17 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: "dist",
       sourcemap: true,
+      // The first releases with light-dark(), which Mere's colour tokens are built
+      // from. Below these, Lightning CSS rewrites each token into custom properties
+      // that are settled once at the root, so an element that sets its own
+      // `color-scheme` - the logo previews - is still drawn in the page's.
+      cssTarget: [
+        "chrome123",
+        "edge123",
+        "firefox120",
+        "safari17.5",
+        "ios17.5",
+      ],
     },
   };
 });

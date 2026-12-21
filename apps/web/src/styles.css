@@ -160,6 +160,17 @@
   word-break: break-all;
 }
 
+/*
+ * A tooltip in a table's last column is aligned to the end of its button rather
+ * than centred on it. Mere lays a tooltip out while it is hidden, and a centred
+ * one reaches past the table's edge, which made the table's scrolling wrap scroll
+ * sideways into empty space even when the table itself fit.
+ */
+.mere-table :is(th, td):last-child .mere-tooltip {
+  inset-inline: auto 0;
+  translate: none;
+}
+
 /* In a table, which scrolls sideways on its own, a chip stays whole. */
 .mere-table .signet-chip {
   white-space: nowrap;
@@ -344,19 +355,6 @@
   white-space: nowrap;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-}
-
-/* The audit filters: side by side while they fit, one per row on a phone. */
-.signet-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4);
-
-  & > * {
-    flex: 1 1 var(--size-menu);
-    min-inline-size: 0;
-  }
 }
 
 /* Decided registration requests: one row each, divided by a rule. */
