@@ -34,6 +34,20 @@ const CLIENTS = `${SIGNET}/console/t/demo/e/pathling/clients`;
 /** The endpoint's overview, which holds the settings and capability forms. */
 const OVERVIEW = `${SIGNET}/console/t/demo/e/pathling`;
 
+/**
+ * As much of an element as reading its computed background needs. The package
+ * names no DOM library, so the shape the callback relies on is declared here.
+ */
+interface Painted {
+  readonly ownerDocument: {
+    readonly defaultView: {
+      readonly getComputedStyle: (element: object) => {
+        readonly backgroundColor: string;
+      };
+    };
+  };
+}
+
 /** A client one of these tests owns for the duration of the test. */
 interface TestClient {
   readonly clientId: string;
@@ -710,6 +724,45 @@ test.describe("an authenticated operator", () => {
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page.getByText("Signet", { exact: true })).toBeVisible();
     await expect(page).toHaveTitle("Signet");
+  });
+
+  test("draws each logo preview in its own scheme, whatever the operator's", async ({
+    page,
+  }) => {
+    // Run against the built stylesheet, which is where it once failed: the minifier
+    // rewrote light-dark() into custom properties settled once at the root, so a
+    // preview that set its own colour scheme was still drawn in the page's.
+    const settings = `${SIGNET}/console/t/demo/settings`;
+    const previews = page.locator("figure");
+    // The page's own canvas in one scheme: what that scheme's preview is drawn on.
+    const canvasIn = async (colorScheme: "light" | "dark") => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(settings);
+      return await page
+        .locator("body")
+        .evaluate(
+          (body: Painted) =>
+            body.ownerDocument.defaultView.getComputedStyle(body)
+              .backgroundColor,
+        );
+    };
+    const light = await canvasIn("light");
+    const dark = await canvasIn("dark");
+    // The comparison below is meaningless if the two schemes share a canvas.
+    expect(light).not.toBe(dark);
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(settings);
+      await expect(previews.filter({ hasText: "Light scheme" })).toHaveCSS(
+        "background-color",
+        light,
+      );
+      await expect(previews.filter({ hasText: "Dark scheme" })).toHaveCSS(
+        "background-color",
+        dark,
+      );
+    }
   });
 });
 
