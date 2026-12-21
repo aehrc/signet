@@ -10,8 +10,9 @@
  * Static markup shows each in its resting state - the dialog before
  * `showModal()`, the menu closed - which is where the ARIA wiring the behaviour
  * relies on has to be right. The keys that move focus are decided by
- * `rovingIndex`, tested in `roving.test.ts`; the behaviour in a browser is
- * exercised by the end-to-end suite.
+ * `rovingIndex`, tested in `roving.test.ts`; the keys themselves - focus moving,
+ * menus opening and closing, a dialog handing focus back - are driven in a
+ * browser by `e2e/tests/keyboard.spec.ts`.
  *
  * Author: John Grimes
  */
