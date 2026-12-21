@@ -9,6 +9,7 @@
 
 import { expect, test } from "@playwright/test";
 
+import { openPasskeyDialog, stubPasskeys } from "../support/console.js";
 import { signIn, startLaunch } from "../support/launch.js";
 import {
   CONSOLE_STORAGE_STATE,
@@ -169,6 +170,27 @@ test.describe("an authenticated operator", () => {
     await expect(
       page.getByText(`${SIGNET}/t/demo/e/pathling`).first(),
     ).toBeVisible();
+  });
+
+  test("fits the passkey table in its dialog without scrolling sideways", async ({
+    page,
+  }) => {
+    // The remove buttons' tooltips are laid out while hidden, and a tooltip centred
+    // on a button in the last column reaches past the table's edge. Inside the
+    // table's scrolling wrap that is enough to make a table that fits scroll
+    // sideways, into empty space.
+    await stubPasskeys(page);
+    await page.goto(`${SIGNET}/console/t/demo`);
+    await openPasskeyDialog(page);
+    const wrap = page.getByRole("region", { name: "Passkeys" });
+    await expect(wrap).toBeVisible();
+
+    // Typed by hand: this package names no DOM library.
+    const overflow = await wrap.evaluate(
+      (element: { scrollWidth: number; clientWidth: number }) =>
+        element.scrollWidth - element.clientWidth,
+    );
+    expect(overflow, "the passkey table scrolls sideways").toBe(0);
   });
 
   test("simulates a token without issuing one", async ({ page }) => {
