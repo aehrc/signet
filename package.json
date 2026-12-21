@@ -19,7 +19,7 @@
     "check:chart": "node scripts/checkChartCredentials.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/checkTokens.mjs",
     "lint:duplication": "bunx jscpd",
     "lint:fix": "eslint . --fix",
     "stack:down": "docker compose -f deploy/compose/docker-compose.yml down",
