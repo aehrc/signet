@@ -21,8 +21,6 @@ import { InfoAlert } from "../components/layout.js";
 /**
  * Shows an endpoint's login message, or nothing when it has none.
  *
- * @param props - The props.
- * @param props.message - The message, or null.
  * @returns The message in an info box, or null.
  */
 export function LoginMessage({
@@ -33,15 +31,15 @@ export function LoginMessage({
   }
   return (
     <InfoAlert>
-      {/* `wrap-anywhere` lets a long URL or address break, where `break-words` alone
-          leaves the alert as wide as the longest word. */}
-      <p className="whitespace-pre-line wrap-anywhere">
+      {/* `signet-message` keeps the operator's line breaks, and lets a long URL or
+          address break anywhere rather than leave the alert as wide as it. */}
+      <p className="signet-message">
         {linkifyText(message).map((segment, index) =>
           segment.kind === "text" ? (
             segment.text
           ) : (
             // The segments never reorder, so the index is a stable key.
-            <a key={index} className="link" href={segment.href}>
+            <a key={index} href={segment.href}>
               {segment.text}
             </a>
           ),

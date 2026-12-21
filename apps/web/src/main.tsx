@@ -12,6 +12,10 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./app.js";
 
+// Mere's tokens, then its components, then Signet's own rules. The first two are
+// copied unchanged from the design system; see `../design-system/`.
+import "../design-system/tokens.css";
+import "../design-system/components.css";
 import "./styles.css";
 
 const container = document.querySelector("#root");

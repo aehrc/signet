@@ -94,16 +94,6 @@ describe("activeEndpointTab", () => {
   });
 });
 
-describe("ENDPOINT_TABS", () => {
-  it("gives every tab an icon", () => {
-    // The tab bar renders each tab's octicon beside its label, so a tab added
-    // without one would render nothing where the icon belongs.
-    for (const tab of ENDPOINT_TABS) {
-      expect(tab.icon).toBeDefined();
-    }
-  });
-});
-
 describe("endpointTabs", () => {
   it("offers every tab on a SMART endpoint", () => {
     expect(endpointTabs("smart")).toEqual(ENDPOINT_TABS);

@@ -1,0 +1,1841 @@
+/*
+ * Mere base styles and components, version 0.4.0.
+ * Author: John Grimes
+ *
+ * Copy this file into a project unchanged, and load it after tokens.css.
+ * Every value comes from a token. States are driven by native and ARIA
+ * attributes (:disabled, aria-invalid, aria-current, aria-sort,
+ * aria-selected, aria-pressed), so the accessible state and the visual state
+ * cannot disagree.
+ */
+
+@layer mere.tokens, mere.base, mere.components;
+
+/* ---------------------------------------------------------------------------
+ * Base: reset and bare element styles.
+ * ------------------------------------------------------------------------- */
+
+@layer mere.base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /*
+   * Phones. iOS enlarges text in landscape unless told not to. A double tap
+   * zooms the page, which misfires on a control pressed twice; pinch zoom
+   * stays. Controls draw their own pressed state, so the browser's tap
+   * highlight is switched off.
+   */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-md);
+  }
+
+  /* Spacing between blocks comes from the container, not from the element. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  figure,
+  blockquote,
+  pre {
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  h1 {
+    font-size: var(--font-size-2xl);
+    line-height: var(--line-height-2xl);
+  }
+
+  h2 {
+    font-size: var(--font-size-xl);
+    line-height: var(--line-height-xl);
+  }
+
+  h3 {
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-lg);
+  }
+
+  h4,
+  h5,
+  h6 {
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-md);
+  }
+
+  /* Running text that has no container to space it. */
+  :where(p, ul, ol, dl, pre) + :where(p, ul, ol, dl, pre) {
+    margin-block-start: var(--space-3);
+  }
+
+  /* Links in text keep their underline so colour is not the only cue. */
+  a {
+    color: var(--color-accent-text);
+    text-decoration: underline;
+    text-underline-offset: var(--space-05);
+  }
+
+  a:active {
+    color: var(--color-text);
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-code);
+  }
+
+  :not(pre) > code {
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-hover);
+  }
+
+  hr {
+    margin: 0;
+    border: 0;
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  svg {
+    flex: none;
+  }
+
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* Components set display, which would otherwise override hidden. */
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Components.
+ * ------------------------------------------------------------------------- */
+
+@layer mere.components {
+  /* --- Helpers --- */
+
+  /* Hides content visually while leaving it available to screen readers. */
+  .mere-visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Vertical run of blocks. */
+  .mere-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  /* Horizontal run of controls. */
+  .mere-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /*
+   * Lucide icon as inline SVG. The stroke settings are Lucide's own, so the
+   * markup needs only a viewBox and the icon's shapes.
+   */
+  .mere-icon {
+    inline-size: var(--size-icon);
+    block-size: var(--size-icon);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /*
+   * Controls are pressed, not read, so their text cannot be selected. A
+   * double click, or a drag that starts on one, would otherwise highlight it.
+   * Safari needs the prefixed property.
+   */
+  .mere-btn,
+  .mere-check,
+  .mere-table-sort,
+  .mere-tab,
+  .mere-menu-item,
+  .mere-option,
+  .mere-sidenav-link,
+  .mere-topbar-brand,
+  .mere-tag-remove,
+  .mere-disclosure > summary {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* --- Button --- */
+
+  .mere-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    block-size: var(--size-control);
+    padding-inline: var(--space-3);
+    border: var(--border-width) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--easing),
+      border-color var(--duration-fast) var(--easing);
+
+    /*
+     * Hover styles apply only where the pointer can hover. A touch screen
+     * reports a hover after a tap and leaves it on the control.
+     */
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-hover);
+      }
+    }
+
+    &:active,
+    &[aria-pressed="true"] {
+      background: var(--color-surface-active);
+    }
+  }
+
+  .mere-btn-primary {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-text-on-accent);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-accent-hover);
+        background: var(--color-accent-hover);
+      }
+    }
+
+    &:active {
+      border-color: var(--color-accent-active);
+      background: var(--color-accent-active);
+    }
+  }
+
+  .mere-btn-danger {
+    border-color: var(--color-danger);
+    background: var(--color-danger);
+    color: var(--color-text-on-danger);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-danger-hover);
+        background: var(--color-danger-hover);
+      }
+    }
+
+    &:active {
+      border-color: var(--color-danger-hover);
+      background: var(--color-danger-hover);
+    }
+  }
+
+  /*
+   * A quiet button sits on any background: a tinted alert, a selected row, a
+   * dialog. Its hover and pressed states darken whatever is behind it by
+   * mixing in the text colour, so they never show as a grey patch.
+   */
+  .mere-btn-quiet {
+    border-color: transparent;
+    background: transparent;
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+      }
+    }
+
+    &:active,
+    &[aria-pressed="true"] {
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
+  }
+
+  .mere-btn-sm {
+    gap: var(--space-1);
+    block-size: var(--size-control-sm);
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-sm);
+  }
+
+  /* Square button holding one icon. Requires an aria-label. */
+  .mere-btn-icon {
+    aspect-ratio: 1;
+    padding-inline: 0;
+  }
+
+  .mere-btn:disabled,
+  .mere-btn[aria-disabled="true"] {
+    border-color: var(--color-border);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  /* --- Field: label, hint, control, error --- */
+
+  .mere-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .mere-label {
+    padding: 0;
+    font-weight: var(--font-weight-medium);
+  }
+
+  /*
+   * The legend of a group of checkboxes, radios or switches. A legend takes
+   * no part in the fieldset's gap, so it carries its own space below.
+   */
+  legend.mere-label {
+    padding-block-end: var(--space-2);
+  }
+
+  .mere-hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-sm);
+  }
+
+  .mere-error {
+    color: var(--color-danger-text);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-sm);
+  }
+
+  .mere-input,
+  .mere-select,
+  .mere-textarea {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    block-size: var(--size-control);
+    padding-block: 0;
+    padding-inline: var(--space-2);
+    border: var(--border-width) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    transition: border-color var(--duration-fast) var(--easing);
+
+    &::placeholder {
+      color: var(--color-text-muted);
+      opacity: 1;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-border-control-hover);
+      }
+    }
+
+    /* The second line of border means colour is not the only error cue. */
+    &[aria-invalid="true"] {
+      border-color: var(--color-danger);
+      box-shadow: inset 0 0 0 var(--border-width) var(--color-danger);
+    }
+
+    &:disabled {
+      border-color: var(--color-border);
+      background-color: var(--color-surface-subtle);
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+    }
+  }
+
+  .mere-textarea {
+    block-size: auto;
+    min-block-size: calc(var(--size-control) * 2);
+    padding-block: var(--space-1);
+  }
+
+  /* Native select with a caret drawn in the current text colour. */
+  .mere-select {
+    appearance: none;
+    padding-inline-end: var(--space-8);
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-repeat: no-repeat;
+    background-position:
+      right calc(var(--space-3) + var(--space-1)) center,
+      right var(--space-3) center;
+    background-size: var(--space-1) var(--space-1);
+  }
+
+  /* Label wrapping a checkbox or radio and its text. */
+  .mere-check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-control-sm);
+    cursor: pointer;
+  }
+
+  .mere-checkbox,
+  .mere-radio {
+    appearance: none;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--size-icon);
+    block-size: var(--size-icon);
+    margin: 0;
+    vertical-align: middle;
+    border: var(--border-width) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--easing),
+      border-color var(--duration-fast) var(--easing);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-border-control-hover);
+      }
+    }
+
+    &::before {
+      content: "";
+      background: var(--color-text-on-accent);
+    }
+
+    &:checked,
+    &:indeterminate {
+      border-color: var(--color-accent);
+      background: var(--color-accent);
+    }
+
+    &:disabled {
+      border-color: var(--color-border);
+      background: var(--color-surface-subtle);
+      cursor: not-allowed;
+    }
+
+    &:disabled:checked,
+    &:disabled:indeterminate {
+      background: var(--color-text-disabled);
+    }
+  }
+
+  .mere-checkbox:checked::before {
+    inline-size: 62.5%;
+    block-size: 62.5%;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  }
+
+  .mere-checkbox:indeterminate::before {
+    inline-size: 62.5%;
+    block-size: var(--space-05);
+  }
+
+  .mere-radio {
+    border-radius: var(--radius-full);
+  }
+
+  .mere-radio:checked::before {
+    inline-size: 37.5%;
+    block-size: 37.5%;
+    border-radius: var(--radius-full);
+  }
+
+  /* Forced colours replace backgrounds, so hand the drawing to the browser. */
+  @media (forced-colors: active) {
+    .mere-checkbox,
+    .mere-radio {
+      appearance: auto;
+
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  /* --- Table --- */
+
+  /*
+   * Scroll container for a table. Give it tabindex="0", role="region" and an
+   * aria-label so keyboard users can scroll it.
+   */
+  .mere-table-wrap {
+    isolation: isolate;
+    overflow: auto;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-surface);
+  }
+
+  .mere-table {
+    inline-size: 100%;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+
+    & th,
+    & td {
+      block-size: var(--size-control);
+      padding-block: var(--space-1);
+      padding-inline: var(--space-3);
+      border-block-end: var(--border-width) solid var(--color-border);
+      text-align: start;
+      vertical-align: middle;
+    }
+
+    & thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: var(--z-sticky);
+      background: var(--color-surface-subtle);
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-medium);
+      white-space: nowrap;
+    }
+
+    & thead th[aria-sort="ascending"],
+    & thead th[aria-sort="descending"] {
+      color: var(--color-text);
+    }
+
+    & tbody th {
+      font-weight: var(--font-weight-medium);
+    }
+
+    & tbody tr:last-child > * {
+      border-block-end: 0;
+    }
+
+    @media (hover: hover) {
+      & tbody tr:hover {
+        background: var(--color-surface-hover);
+      }
+    }
+
+    /* A row is selected when its row checkbox is checked. */
+    & tbody tr:has(.mere-table-check :checked),
+    & tbody tr[aria-selected="true"] {
+      background: var(--color-surface-selected);
+    }
+
+    /* Numeric column: right-aligned so digits line up. */
+    & .mere-table-num {
+      text-align: end;
+    }
+
+    /* Narrow column holding a row checkbox. */
+    & .mere-table-check {
+      inline-size: var(--size-control);
+      padding-inline-end: 0;
+    }
+  }
+
+  /* Button inside a sortable column header. */
+  .mere-table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--size-control-sm);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-text);
+      }
+    }
+
+    &:active {
+      color: var(--color-text);
+    }
+  }
+
+  /* --- Badge --- */
+
+  .mere-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-block: var(--space-05);
+    padding-inline: var(--space-2);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-sm);
+    white-space: nowrap;
+  }
+
+  .mere-badge-success {
+    border-color: var(--color-success-border);
+    background: var(--color-success-subtle);
+    color: var(--color-success-text);
+  }
+
+  .mere-badge-warning {
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-subtle);
+    color: var(--color-warning-text);
+  }
+
+  .mere-badge-danger {
+    border-color: var(--color-danger-border);
+    background: var(--color-danger-subtle);
+    color: var(--color-danger-text);
+  }
+
+  .mere-badge-info {
+    border-color: var(--color-info-border);
+    background: var(--color-info-subtle);
+    color: var(--color-info-text);
+  }
+
+  /* --- App shell: top bar, side navigation, main --- */
+
+  /*
+   * The padding keeps the shell clear of the safe areas: a notch at either
+   * side in landscape, and the home indicator at the foot of the screen.
+   */
+  .mere-shell {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+
+  .mere-topbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+    block-size: calc(var(--size-topbar) + var(--safe-top));
+    padding-block-start: var(--safe-top);
+    padding-inline: var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  /* The product name is a link home, so it is as tall as a small control. */
+  .mere-topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--size-control-sm);
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+  }
+
+  .mere-topbar-end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
+  .mere-shell-body {
+    display: flex;
+    flex: 1;
+  }
+
+  .mere-sidenav {
+    position: sticky;
+    inset-block-start: calc(var(--size-topbar) + var(--safe-top));
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: var(--space-4);
+    inline-size: var(--size-sidenav);
+    block-size: calc(
+      100dvh - var(--size-topbar) - var(--safe-top) - var(--safe-bottom)
+    );
+    padding: var(--space-3) var(--space-2);
+    border-inline-end: var(--border-width) solid var(--color-border);
+    overflow-y: auto;
+  }
+
+  .mere-sidenav-heading {
+    padding-inline: var(--space-2);
+    padding-block-end: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-sm);
+  }
+
+  .mere-sidenav-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-05);
+    padding: 0;
+    list-style: none;
+  }
+
+  .mere-sidenav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-control);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-hover);
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-active);
+    }
+
+    &[aria-current="page"] {
+      background: var(--color-surface-selected);
+      color: var(--color-accent-text);
+      font-weight: var(--font-weight-medium);
+    }
+
+    /* The ring sits inside the link so the scroll container cannot clip it. */
+    &:focus-visible {
+      outline-offset: calc(var(--focus-width) * -1);
+    }
+  }
+
+  .mere-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    padding: var(--space-6);
+    background: var(--color-surface);
+  }
+
+  /* Page title on the left, page-level actions on the right. */
+  .mere-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* Row of filters and actions above a table. */
+  .mere-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+
+    & > .mere-input,
+    & > .mere-select {
+      inline-size: auto;
+    }
+  }
+
+  .mere-toolbar-end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
+  /*
+   * Below 48rem the top bar may wrap, and the side navigation becomes a
+   * scrolling strip under it, or a bottom bar with .mere-sidenav-bottom.
+   */
+  @media (max-width: 48rem) {
+    .mere-topbar {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      block-size: auto;
+      min-block-size: calc(var(--size-topbar) + var(--safe-top));
+      padding-block: calc(var(--space-2) + var(--safe-top)) var(--space-2);
+    }
+
+    .mere-topbar-end {
+      flex-wrap: wrap;
+    }
+
+    .mere-shell-body {
+      flex-direction: column;
+    }
+
+    .mere-sidenav {
+      position: static;
+      flex-direction: row;
+      align-self: stretch;
+      inline-size: auto;
+      block-size: auto;
+      padding: var(--space-2);
+      border-inline-end: 0;
+      border-block-end: var(--border-width) solid var(--color-border);
+      overflow-x: auto;
+    }
+
+    .mere-sidenav-heading {
+      display: none;
+    }
+
+    .mere-sidenav-list {
+      flex-direction: row;
+    }
+
+    /*
+     * Bottom bar: the side navigation of an application with two to five
+     * destinations, each an icon above a short label. It follows the main
+     * region, stays at the foot of the screen and covers the home
+     * indicator's safe area, which the shell then leaves to it.
+     */
+    .mere-shell:has(.mere-sidenav-bottom) {
+      padding-block-end: 0;
+    }
+
+    .mere-sidenav-bottom {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: var(--z-sticky);
+      order: 1;
+      gap: 0;
+      padding: 0;
+      padding-block-end: var(--safe-bottom);
+      border-block-start: var(--border-width) solid var(--color-border);
+      border-block-end: 0;
+      background: var(--color-surface);
+      overflow: visible;
+
+      /* Every destination takes an equal share of the width. */
+      & > *,
+      & li {
+        flex: 1;
+        min-inline-size: 0;
+      }
+
+      & .mere-sidenav-list {
+        gap: 0;
+      }
+
+      & .mere-sidenav-link {
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--space-05);
+        min-block-size: var(--size-bottombar);
+        padding-inline: var(--space-1);
+        border-radius: 0;
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-medium);
+        line-height: var(--line-height-sm);
+        overflow: hidden;
+      }
+
+      /* The line above the current destination is a cue besides colour. */
+      & .mere-sidenav-link[aria-current="page"] {
+        background: none;
+        box-shadow: inset 0 var(--border-width-strong) 0 var(--color-accent);
+      }
+    }
+
+    .mere-main {
+      padding: var(--space-4);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Components, continued: feedback, overlays, navigation, data, containers
+ * and page layouts.
+ * ------------------------------------------------------------------------- */
+
+@layer mere.components {
+  /* --- Spinner and busy button --- */
+
+  @keyframes mere-spin {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  /*
+   * Indeterminate progress. Standing alone it needs role="status" and an
+   * aria-label. A button with aria-busy="true" draws one before its label.
+   */
+  .mere-spinner,
+  .mere-btn[aria-busy="true"]::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    inline-size: var(--size-icon);
+    block-size: var(--size-icon);
+    border: var(--border-width-strong) solid
+      color-mix(in srgb, currentColor 25%, transparent);
+    border-block-start-color: currentColor;
+    border-radius: var(--radius-full);
+    animation: mere-spin var(--duration-spin) linear infinite;
+  }
+
+  .mere-btn[aria-busy="true"] {
+    cursor: progress;
+  }
+
+  /* --- Switch: a checkbox with role="switch", inside .mere-check --- */
+
+  .mere-switch {
+    appearance: none;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    inline-size: calc(var(--size-icon) * 2);
+    block-size: calc(var(--size-icon) + var(--space-05));
+    margin: 0;
+    padding-inline: var(--space-05);
+    vertical-align: middle;
+    border: var(--border-width) solid var(--color-border-control);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--easing),
+      border-color var(--duration-fast) var(--easing);
+
+    &::before {
+      content: "";
+      inline-size: calc(var(--size-icon) - var(--space-1));
+      block-size: calc(var(--size-icon) - var(--space-1));
+      border-radius: var(--radius-full);
+      background: var(--color-border-control-hover);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-border-control-hover);
+      }
+    }
+
+    /* The thumb moves to the end, so colour is not the only cue. */
+    &:checked {
+      justify-content: flex-end;
+      border-color: var(--color-accent);
+      background: var(--color-accent);
+    }
+
+    &:checked::before {
+      background: var(--color-text-on-accent);
+    }
+
+    &:disabled {
+      border-color: var(--color-border);
+      background: var(--color-surface-subtle);
+      cursor: not-allowed;
+    }
+
+    &:disabled::before {
+      background: var(--color-text-disabled);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .mere-switch {
+      appearance: auto;
+
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  /*
+   * A checkbox, radio or switch outside a .mere-check label, such as a row
+   * checkbox, is smaller than a target may be. This extends the area that
+   * takes a press to the size of a small control. The inset is measured
+   * from inside the border, so it allows for the border's width.
+   */
+  .mere-checkbox,
+  .mere-radio,
+  .mere-switch {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: calc(
+        (var(--size-icon) - var(--size-control-sm)) / 2 - var(--border-width)
+      );
+    }
+  }
+
+  /* --- Search input: a leading icon inside the field --- */
+
+  .mere-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    & > .mere-icon {
+      position: absolute;
+      inset-inline-start: var(--space-2);
+      color: var(--color-text-muted);
+      pointer-events: none;
+    }
+
+    & > .mere-input {
+      padding-inline-start: calc(var(--space-2) * 2 + var(--size-icon));
+    }
+  }
+
+  /* --- Menu, combobox list and tooltip: panels placed against an anchor --- */
+
+  /* Wraps a trigger and the panel that opens from it. */
+  .mere-anchor {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* Wraps a combobox input and its listbox. */
+  .mere-combobox {
+    position: relative;
+  }
+
+  /* Show and hide either panel with the hidden attribute. */
+  .mere-menu,
+  .mere-listbox {
+    position: absolute;
+    inset-block-start: calc(100% + var(--space-1));
+    inset-inline-start: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    min-inline-size: var(--size-menu);
+    max-block-size: calc(var(--size-control) * 8);
+    margin: 0;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-overlay);
+    box-shadow: var(--shadow-overlay);
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    & > hr {
+      margin-block: var(--space-1);
+    }
+  }
+
+  /* Aligns a menu with the end edge of its anchor. */
+  .mere-menu-end {
+    inset-inline: auto 0;
+  }
+
+  .mere-listbox {
+    inset-inline: 0;
+  }
+
+  /*
+   * For a menu or listbox inside a scroll container (a table, a dialog body),
+   * which would clip it. The panel is fixed to the viewport, and the project
+   * sets its top and left from the trigger's position.
+   */
+  .mere-floating {
+    position: fixed;
+    inset: auto;
+  }
+
+  /*
+   * A menu item is a button or link with role="menuitem". An option is an
+   * element with role="option". Mark the option that the arrow keys have
+   * reached with data-active, and the chosen one with aria-selected="true".
+   */
+  .mere-menu-item,
+  .mere-option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-control);
+    padding-inline: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-hover);
+      }
+    }
+
+    &[data-active] {
+      background: var(--color-surface-hover);
+    }
+
+    &:active {
+      background: var(--color-surface-active);
+    }
+
+    &:disabled,
+    &[aria-disabled="true"] {
+      background: none;
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline-offset: calc(var(--focus-width) * -1);
+    }
+  }
+
+  .mere-menu-item-danger {
+    color: var(--color-danger-text);
+  }
+
+  /* The chosen option carries a tick as well as a heavier weight. */
+  .mere-option[aria-selected="true"] {
+    font-weight: var(--font-weight-medium);
+
+    &::after {
+      content: "";
+      inline-size: var(--space-3);
+      block-size: var(--space-3);
+      margin-inline-start: auto;
+      background: currentColor;
+      clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    }
+  }
+
+  /* Message shown in a listbox with no options. */
+  .mere-listbox-empty {
+    padding: var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  /*
+   * Tooltip: a role="tooltip" element inside .mere-anchor, shown while the
+   * anchor is hovered or holds keyboard focus. A tap is neither, so a touch
+   * screen does not show it. The transparent border bridges the gap to the
+   * trigger so the pointer can move onto the tooltip.
+   */
+  .mere-tooltip {
+    position: absolute;
+    inset-block-end: 100%;
+    left: 50%;
+    z-index: var(--z-overlay);
+    translate: -50% 0;
+    padding: var(--space-1) var(--space-2);
+    border-block-end: var(--space-1) solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--color-text);
+    background-clip: padding-box;
+    color: var(--color-surface);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-sm);
+    white-space: nowrap;
+    visibility: hidden;
+  }
+
+  .mere-anchor:has(:focus-visible) > .mere-tooltip {
+    visibility: visible;
+    transition: visibility 0s var(--duration-delay);
+  }
+
+  @media (hover: hover) {
+    .mere-anchor:hover > .mere-tooltip {
+      visibility: visible;
+      transition: visibility 0s var(--duration-delay);
+    }
+  }
+
+  /* --- Dialog: a native <dialog> opened with showModal() --- */
+
+  .mere-dialog {
+    inline-size: min(var(--size-dialog), 100% - var(--space-8));
+    max-block-size: calc(
+      100dvh - var(--space-8) - var(--safe-top) - var(--safe-bottom)
+    );
+    padding: 0;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-overlay);
+    color: var(--color-text);
+    box-shadow: var(--shadow-overlay);
+
+    &[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    &::backdrop {
+      background: color-mix(in srgb, var(--color-backdrop) 50%, transparent);
+    }
+  }
+
+  .mere-dialog-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+
+  .mere-dialog-title {
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-lg);
+  }
+
+  .mere-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mere-dialog-footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  /*
+   * A form that wraps the body and footer of a dialog, so that fields in the
+   * body and buttons in the footer submit together.
+   */
+  .mere-dialog-form {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  /* --- Alert and toast --- */
+
+  .mere-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+
+    /* Centres the icon on the first line of text, which is 4px taller. */
+    & > .mere-icon {
+      margin-block-start: var(--space-05);
+      color: var(--color-text-muted);
+    }
+
+    /*
+     * A small button is taller than a line of text. The negative margin
+     * centres it on the first line without making the alert taller.
+     */
+    & > .mere-btn-sm {
+      margin-block: calc((var(--line-height-md) - var(--size-control-sm)) / 2);
+    }
+  }
+
+  .mere-alert-body {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .mere-alert-title {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /*
+   * List of links in an alert, one for each invalid field. The gap keeps the
+   * links far enough apart to meet the target size minimum.
+   */
+  .mere-alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: 0;
+    padding-block-start: var(--space-1);
+    list-style: none;
+  }
+
+  .mere-alert-success {
+    border-color: var(--color-success-border);
+    background: var(--color-success-subtle);
+
+    & > .mere-icon {
+      color: var(--color-success-text);
+    }
+  }
+
+  .mere-alert-warning {
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-subtle);
+
+    & > .mere-icon {
+      color: var(--color-warning-text);
+    }
+  }
+
+  .mere-alert-danger {
+    border-color: var(--color-danger-border);
+    background: var(--color-danger-subtle);
+
+    & > .mere-icon {
+      color: var(--color-danger-text);
+    }
+  }
+
+  .mere-alert-info {
+    border-color: var(--color-info-border);
+    background: var(--color-info-subtle);
+
+    & > .mere-icon {
+      color: var(--color-info-text);
+    }
+  }
+
+  /*
+   * Toasts are alerts placed in this region, which stays in the page with
+   * role="status" so that additions are announced.
+   */
+  .mere-toast-region {
+    position: fixed;
+    inset-block-end: calc(var(--space-4) + var(--safe-bottom));
+    inset-inline-end: var(--space-4);
+    z-index: var(--z-toast);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    inline-size: min(var(--size-toast), 100% - var(--space-8));
+
+    & > .mere-alert {
+      box-shadow: var(--shadow-overlay);
+    }
+  }
+
+  /* Below 48rem, toasts clear a side navigation shown as a bottom bar. */
+  @media (max-width: 48rem) {
+    :root:has(.mere-sidenav-bottom) .mere-toast-region {
+      inset-block-end: calc(
+        var(--space-4) + var(--size-bottombar) + var(--safe-bottom)
+      );
+    }
+  }
+
+  /* --- Progress bar: a native <progress> with a value --- */
+
+  .mere-progress {
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    block-size: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-active);
+    overflow: hidden;
+
+    &::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    &::-webkit-progress-value {
+      background: var(--color-accent-text);
+    }
+
+    &::-moz-progress-bar {
+      background: var(--color-accent-text);
+    }
+  }
+
+  /* --- Skeleton: placeholder for content that is loading --- */
+
+  @keyframes mere-pulse {
+    to {
+      opacity: 0.4;
+    }
+  }
+
+  .mere-skeleton {
+    display: block;
+    block-size: var(--line-height-sm);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-active);
+    animation: mere-pulse var(--duration-pulse) ease-in-out infinite alternate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mere-skeleton {
+      animation: none;
+    }
+  }
+
+  /* --- Empty state --- */
+
+  .mere-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-12) var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .mere-empty-title {
+    color: var(--color-text);
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-lg);
+  }
+
+  /* --- Tabs --- */
+
+  /*
+   * Either role="tablist" holding role="tab" buttons with aria-selected, or a
+   * <nav> holding links with aria-current="page".
+   */
+  .mere-tabs {
+    display: flex;
+    gap: var(--space-1);
+    box-shadow: inset 0 calc(var(--border-width) * -1) 0 var(--color-border);
+    overflow-x: auto;
+  }
+
+  .mere-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    block-size: calc(var(--size-control) + var(--space-1));
+    padding-inline: var(--space-3);
+    border: 0;
+    border-block-end: var(--border-width-strong) solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        border-block-end-color: var(--color-border-control);
+        color: var(--color-text);
+      }
+    }
+
+    &:active {
+      color: var(--color-text);
+    }
+
+    &[aria-selected="true"],
+    &[aria-current="page"] {
+      border-block-end-color: var(--color-accent);
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      outline-offset: calc(var(--focus-width) * -1);
+    }
+  }
+
+  /* --- Breadcrumbs: an <ol> inside <nav aria-label="Breadcrumb"> --- */
+
+  .mere-breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    color: var(--color-text-muted);
+    list-style: none;
+
+    & > li {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    & > li + li::before {
+      content: "/";
+    }
+
+    & [aria-current="page"] {
+      color: var(--color-text);
+    }
+  }
+
+  /* --- Pagination: a range summary and previous and next buttons --- */
+
+  .mere-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* --- Key-value list: a <dl> whose pairs are each wrapped in a <div> --- */
+
+  .mere-kv {
+    display: flex;
+    flex-direction: column;
+
+    & > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-4);
+      padding-block: calc((var(--size-control) - var(--line-height-md)) / 2);
+      border-block-end: var(--border-width) solid var(--color-border);
+    }
+
+    & > div:last-child {
+      border-block-end: 0;
+    }
+
+    & dt {
+      flex: none;
+      inline-size: var(--size-term);
+      color: var(--color-text-muted);
+    }
+
+    & dd {
+      flex: 1 1 var(--size-term);
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* --- Tag: a label the user applied, optionally removable --- */
+
+  .mere-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    block-size: var(--size-control-sm);
+    padding-inline: var(--space-2);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-subtle);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-sm);
+    white-space: nowrap;
+  }
+
+  /* Remove button inside a tag. Requires an aria-label naming the tag. */
+  .mere-tag-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--size-control-sm);
+    block-size: var(--size-control-sm);
+    margin-inline-end: calc(var(--space-2) * -1);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-active);
+        color: var(--color-text);
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-active);
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      outline-offset: calc(var(--focus-width) * -1);
+    }
+  }
+
+  /* --- Panel: a bordered group of related content --- */
+
+  .mere-panel {
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-surface);
+  }
+
+  .mere-panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+
+  .mere-panel-title {
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-md);
+  }
+
+  .mere-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .mere-panel-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  /* --- Vertical divider, for use inside a row. Use <hr> for horizontal. --- */
+
+  .mere-divider-vertical {
+    align-self: stretch;
+    inline-size: var(--border-width);
+    background: var(--color-border);
+  }
+
+  /* --- Disclosure: a native <details> --- */
+
+  .mere-disclosure {
+    & > summary {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-block-size: var(--size-control);
+      font-weight: var(--font-weight-medium);
+      list-style: none;
+      cursor: pointer;
+    }
+
+    & > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    /* Chevron: points right when closed and down when open. */
+    & > summary::before {
+      content: "";
+      flex: none;
+      inline-size: var(--space-2);
+      block-size: var(--space-2);
+      margin-inline: var(--space-1);
+      border-inline-end: var(--border-width-strong) solid currentColor;
+      border-block-end: var(--border-width-strong) solid currentColor;
+      rotate: -45deg;
+      transition: rotate var(--duration-fast) var(--easing);
+    }
+
+    &[open] > summary::before {
+      rotate: 45deg;
+    }
+  }
+
+  /* Indented to line up with the summary text. */
+  .mere-disclosure-body {
+    padding-block: var(--space-2);
+    padding-inline-start: var(--space-6);
+  }
+
+  /* --- Form page: a single column of fields --- */
+
+  .mere-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-inline-size: var(--size-measure);
+  }
+
+  /* --- List-detail: a list pane beside the selected item --- */
+
+  /* Removes the padding of .mere-main so a layout can run edge to edge. */
+  .mere-main-flush {
+    gap: 0;
+    padding: 0;
+  }
+
+  .mere-split {
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .mere-split-list {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    inline-size: var(--size-list);
+    margin: 0;
+    padding: 0;
+    border-inline-end: var(--border-width) solid var(--color-border);
+    list-style: none;
+    overflow-y: auto;
+  }
+
+  /* Link to one item. Mark the open one with aria-current="true". */
+  .mere-split-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-05);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+    color: var(--color-text);
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-hover);
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-active);
+    }
+
+    &[aria-current="true"] {
+      background: var(--color-surface-selected);
+    }
+
+    &:focus-visible {
+      outline-offset: calc(var(--focus-width) * -1);
+    }
+  }
+
+  .mere-split-detail {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    padding: var(--space-6);
+  }
+
+  /*
+   * Link from the open item to the list, as a quiet button at the start of
+   * the detail pane. It is shown only below 48rem. The margin lines its
+   * icon up with the content below.
+   */
+  .mere-split-back {
+    display: none;
+    align-self: flex-start;
+    margin-inline-start: calc(var(--space-3) * -1);
+  }
+
+  /*
+   * Below 48rem there is room for one pane: the list while no item is open,
+   * and the open item otherwise. The list then scrolls with the page.
+   */
+  @media (max-width: 48rem) {
+    .mere-split {
+      flex-direction: column;
+    }
+
+    .mere-split-list {
+      inline-size: auto;
+      border-inline-end: 0;
+      overflow-y: visible;
+    }
+
+    .mere-split:has(.mere-split-item[aria-current="true"]) > .mere-split-list,
+    .mere-split:not(:has(.mere-split-item[aria-current="true"]))
+      > .mere-split-detail {
+      display: none;
+    }
+
+    .mere-split-detail {
+      padding: var(--space-4);
+    }
+
+    .mere-split-back {
+      display: inline-flex;
+    }
+  }
+}

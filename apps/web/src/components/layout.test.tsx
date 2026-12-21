@@ -4,16 +4,8 @@
  */
 
 /**
- * The layout components' icons and mobile sizing, asserted from their
- * server-rendered markup.
- *
- * Rendered with `renderToStaticMarkup` rather than a DOM, because everything under
- * test is presentational: what is asserted is that each component carries the
- * intended octicon (by its `octicon-*` class), that decorative icons are hidden from
- * assistive technology, that icon-only controls still say what they do in words,
- * and that the pieces every page is built from ask for wrapping, mobile padding
- * and 44px touch targets below `sm`. Whether the browser then honours those is
- * measured at a real viewport by `e2e/tests/responsive.spec.ts`.
+ * The layout pieces, asserted from server-rendered markup against the Mere
+ * component contracts they implement.
  *
  * Author: John Grimes
  */
@@ -34,246 +26,227 @@ import {
   ShownOnce,
 } from "./layout.js";
 
-describe("EmptyState", () => {
-  const markup = renderToStaticMarkup(
-    <EmptyState title="No endpoints yet" description="Create one." />,
-  );
-
-  it("shows a muted inbox icon above the message", () => {
-    expect(markup).toContain("octicon-inbox");
-  });
-
-  it("hides the icon from assistive technology", () => {
-    // The icon decorates the words beside it; it must not be announced.
-    expect(markup).toContain('aria-hidden="true"');
-  });
-
-  it("narrows its padding below sm so the placeholder fits 360px", () => {
-    expect(markup).toContain("max-sm:px-4");
-    expect(markup).toContain("max-sm:py-8");
-  });
-
-  it("reads its explanation at 16px below sm", () => {
-    // An empty list is the first thing a new operator sees, and the sentence
-    // saying what the missing thing is is prose rather than annotation.
-    expect(markup).toContain("max-w-md text-sm max-sm:text-base");
-  });
-});
-
 describe("PageHeader", () => {
   const markup = renderToStaticMarkup(
     <PageHeader
       title="Clients"
-      description="Apps registered on this endpoint."
-      actions={
-        <button type="button" className="btn">
-          Register client
-        </button>
-      }
+      description="Apps allowed to ask this endpoint for a token."
+      actions={<button type="button">New client</button>}
     />,
   );
 
-  it("wraps a title with no break opportunity in it", () => {
-    // Endpoint and tenant names reach these headings verbatim, and a long
-    // unbroken one would otherwise widen the page rather than the heading.
-    expect(markup).toContain("tracking-tight break-words");
+  it("is a Mere page header holding the page's only h1", () => {
+    expect(markup).toContain('class="mere-page-header"');
+    expect(markup).toContain("<h1>Clients</h1>");
   });
 
-  it("lets the title block shrink", () => {
-    // `break-words` alone is not enough inside a flex row: the item's automatic
-    // minimum size is still its longest word, so it refuses to shrink and the
-    // header widens instead of wrapping.
-    expect(markup).toContain('<div class="min-w-0">');
+  it("writes the description as body-size prose", () => {
+    expect(markup).toContain(
+      '<p class="signet-lede">Apps allowed to ask this endpoint for a token.</p>',
+    );
   });
 
-  it("wraps the description", () => {
-    // Matched on the description's own paragraph rather than on a class pair, so
-    // that adding a size class between the two does not read as losing the wrap.
-    expect(markup).toMatch(/<p class="[^"]*max-w-2xl[^"]*break-words"/u);
+  it("puts the actions in a wrapping row at the end", () => {
+    expect(markup).toContain(
+      '<div class="mere-row"><button type="button">New client</button></div>',
+    );
   });
 
-  it("reads the description at 16px below sm", () => {
-    // The sentence under a page title is the page's own prose, and FR-004's
-    // floor covers prose. The desktop's 14px is untouched.
-    expect(markup).toContain("text-sm max-sm:text-base break-words");
+  it("lets a long title break rather than widen the page", () => {
+    // An issuer or a tenant name can be one word with nothing to break at.
+    expect(markup).toContain('class="signet-heading"');
   });
 
-  it("gives the action row the full width below sm", () => {
-    // Wrapped onto its own line under the title, a row of buttons that is not
-    // full width leaves its contents squeezed against the trailing edge.
-    expect(markup).toContain("flex max-sm:w-full flex-wrap gap-2");
-  });
-
-  it("reads its action buttons at 16px below sm", () => {
-    // A header's actions are `btn-sm`, which daisyUI renders at 12px. Matched
-    // in its escaped form: React escapes the `&` of an arbitrary variant.
-    expect(markup).toContain("max-sm:[&amp;_.btn]:text-base");
+  it("renders no action row when there are no actions", () => {
+    expect(renderToStaticMarkup(<PageHeader title="Audit" />)).not.toContain(
+      "mere-row",
+    );
   });
 });
 
 describe("Panel", () => {
   const markup = renderToStaticMarkup(
     <Panel
-      title="Settings"
-      description="What this endpoint issues."
-      actions={
-        <button type="button" className="btn">
-          Save
-        </button>
-      }
+      id="secrets"
+      title="Secrets"
+      description="Rotate to replace the current secret."
+      actions={<button type="button">Rotate</button>}
     >
       <p>body</p>
     </Panel>,
   );
 
-  it("narrows the card's padding below sm", () => {
-    // daisyUI's card body is 24px either side; on a 360px viewport inside a
-    // padded main area that is a third of the width spent on margins.
-    expect(markup).toContain("card-body max-sm:p-4");
+  it("is a Mere panel section named by its title", () => {
+    const titleId = /<h2 class="mere-panel-title" id="([^"]+)"/.exec(
+      markup,
+    )?.[1];
+    expect(titleId).toBeDefined();
+    expect(markup).toContain(
+      `<section id="secrets" class="mere-panel" aria-labelledby="${titleId ?? ""}">`,
+    );
   });
 
-  it("gives the action row the full width below sm", () => {
-    expect(markup).toContain("flex max-sm:w-full flex-wrap gap-2");
+  it("puts the title, description and actions in the panel header", () => {
+    expect(markup).toContain('class="mere-panel-header"');
+    expect(markup).toContain(
+      '<p class="signet-lede">Rotate to replace the current secret.</p>',
+    );
+    expect(markup).toContain(
+      '<div class="mere-row"><button type="button">Rotate</button></div>',
+    );
   });
 
-  it("reads every button inside it at 16px below sm", () => {
-    // `btn-xs`, the smallest of them, is 11px - and the console scatters more
-    // than a dozen through panel bodies, so the rule lives on the body.
-    expect(markup).toContain("max-sm:[&amp;_.btn]:text-base");
+  it("puts its children in the panel body", () => {
+    expect(markup).toContain('<div class="mere-panel-body"><p>body</p></div>');
   });
 
-  it("lets the title block shrink", () => {
-    expect(markup).toContain('<div class="min-w-0">');
-  });
-
-  it("restores 16px as the body size inside the card below sm", () => {
-    // daisyUI's card body sets its own font size (`--card-fs`, 0.875rem), so
-    // every panel in the console renders its body text at 14px however the
-    // page is written. Below `sm` the custom property is put back to 1rem, so
-    // text that asks for no size of its own reads at 16px.
-    expect(markup).toContain("max-sm:[--card-fs:1rem]");
-  });
-
-  it("reads the description at 16px below sm", () => {
-    expect(markup).toContain("text-sm max-sm:text-base break-words");
-  });
-});
-
-describe("Loading", () => {
-  it("reads its label at 16px below sm", () => {
-    // A status message: the constitution requires it be perceivable, and 14px
-    // beside a spinner on a phone is the least perceivable text on the page.
-    const markup = renderToStaticMarkup(<Loading label="Checking…" />);
-    expect(markup).toContain("text-sm max-sm:text-base");
+  it("has no header and no name when it has no title or actions", () => {
+    const bare = renderToStaticMarkup(
+      <Panel>
+        <p>body</p>
+      </Panel>,
+    );
+    expect(bare).not.toContain("mere-panel-header");
+    expect(bare).not.toContain("aria-labelledby");
   });
 });
 
-describe("DetailRow", () => {
+describe("EmptyState", () => {
   const markup = renderToStaticMarkup(
-    <DetailList>
-      <DetailRow label="Issuer">
-        https://signet.example.org/t/demo/e/pathling
-      </DetailRow>
-    </DetailList>,
+    <EmptyState
+      title="No clients yet"
+      description="Register an app to let it ask for a token."
+      action={<button type="button">New client</button>}
+    />,
   );
 
-  it("wraps a value with no break opportunity in it", () => {
-    // Issuers, JWKS URLs and key identifiers all land here, and none of them
-    // has a space in it to break at. `min-w-0` for the same reason as the page
-    // header: a grid item's automatic minimum is its longest word.
-    expect(markup).toContain("min-w-0 text-sm break-words");
+  it("is a Mere empty state with a title, an explanation and an action", () => {
+    expect(markup).toContain('class="mere-empty"');
+    expect(markup).toContain(
+      '<h3 class="mere-empty-title">No clients yet</h3>',
+    );
+    expect(markup).toContain(
+      "<p>Register an app to let it ask for a token.</p>",
+    );
+    expect(markup).toContain('<button type="button">New client</button>');
+  });
+
+  it("draws a Lucide inbox icon hidden from assistive technology", () => {
+    expect(markup).toMatch(/<svg[^>]*class="[^"]*mere-icon[^"]*"/);
+    expect(markup).toContain("lucide-inbox");
+    expect(markup).toContain('aria-hidden="true"');
   });
 });
 
 describe("ErrorAlert", () => {
-  const markup = renderToStaticMarkup(<ErrorAlert message="It broke" />);
+  const markup = renderToStaticMarkup(
+    <ErrorAlert message="The client could not be saved">
+      <p>Try again.</p>
+    </ErrorAlert>,
+  );
 
-  it("carries the error icon", () => {
-    expect(markup).toContain("octicon-x-circle");
+  it("is a danger alert that interrupts a screen reader", () => {
+    expect(markup).toContain(
+      '<div class="mere-alert mere-alert-danger" role="alert">',
+    );
   });
 
-  it("still carries the message", () => {
-    expect(markup).toContain("It broke");
+  it("carries the circle-alert icon Mere gives a danger alert", () => {
+    expect(markup).toContain("lucide-circle-alert");
   });
 
-  it("lets its message shrink and wrap beside the icon", () => {
-    // An alert reporting a rejected redirect URI carries the URI in it. Without
-    // somewhere to break, the flex item refuses to shrink and the page widens.
-    expect(markup).toContain("min-w-0 break-words");
-  });
-
-  it("reads at 16px below sm", () => {
-    // daisyUI's alert sets 14px of its own, so the size has to go on the alert
-    // rather than on what is inside it. An alert is the reason a page stopped
-    // doing what was asked of it, which makes it the last thing to shrink.
-    expect(markup).toContain("alert alert-error max-sm:text-base");
+  it("titles the alert with the message and puts the detail beneath", () => {
+    expect(markup).toContain(
+      '<div class="mere-alert-body"><p class="mere-alert-title">The client could not be saved</p><p>Try again.</p></div>',
+    );
   });
 });
 
 describe("InfoAlert", () => {
-  it("carries the info icon", () => {
-    const markup = renderToStaticMarkup(<InfoAlert>Saved.</InfoAlert>);
-    expect(markup).toContain("octicon-info");
-  });
+  const markup = renderToStaticMarkup(<InfoAlert>Saved.</InfoAlert>);
 
-  it("lets its message shrink and wrap beside the icon", () => {
-    const markup = renderToStaticMarkup(<InfoAlert>Saved.</InfoAlert>);
-    expect(markup).toContain("min-w-0 break-words");
-  });
-
-  it("reads at 16px below sm", () => {
-    const markup = renderToStaticMarkup(<InfoAlert>Saved.</InfoAlert>);
-    expect(markup).toContain("alert alert-info max-sm:text-base");
+  it("is an info alert announced politely", () => {
+    expect(markup).toContain(
+      '<div class="mere-alert mere-alert-info" role="status">',
+    );
+    expect(markup).toContain("lucide-info");
+    expect(markup).toContain('<div class="mere-alert-body">Saved.</div>');
   });
 });
 
 describe("ShownOnce", () => {
   const markup = renderToStaticMarkup(
-    <ShownOnce title="Client secret" value="s3cret" />,
+    <ShownOnce title="Client secret" value="s3cr3t" />,
   );
 
-  it("carries the warning icon", () => {
-    expect(markup).toContain("octicon-alert");
-  });
-
-  it("reads its title at 16px below sm", () => {
+  it("is a warning alert with the triangle-alert icon", () => {
     expect(markup).toContain(
-      "alert alert-warning items-start max-sm:text-base",
+      '<div class="mere-alert mere-alert-warning" role="status">',
     );
+    expect(markup).toContain("lucide-triangle-alert");
+    expect(markup).toContain('<p class="mere-alert-title">Client secret</p>');
   });
 
-  it("reads its warning at 16px below sm", () => {
-    // The one sentence in the product that has to be read before the reader
-    // navigates away, because what it is about cannot be recovered.
-    expect(markup).toContain("mt-1 mb-2 text-sm max-sm:text-base");
+  it("offers the value with a way to copy it", () => {
+    expect(markup).toContain("<code>s3cr3t</code>");
+    expect(markup).toContain('aria-label="Copy Client secret"');
+  });
+});
+
+describe("Loading", () => {
+  it("shows a decorative spinner beside text that says what is loading", () => {
+    const markup = renderToStaticMarkup(<Loading label="Loading clients…" />);
+    expect(markup).toContain('role="status"');
+    expect(markup).toContain(
+      '<span class="mere-spinner" aria-hidden="true"></span>',
+    );
+    expect(markup).toContain("Loading clients…");
+  });
+
+  it("says Loading when it is given no label", () => {
+    expect(renderToStaticMarkup(<Loading />)).toContain("Loading…");
+  });
+});
+
+describe("DetailList and DetailRow", () => {
+  const markup = renderToStaticMarkup(
+    <DetailList>
+      <DetailRow label="Issuer">
+        https://signet.example.org/t/demo/e/a
+      </DetailRow>
+    </DetailList>,
+  );
+
+  it("is a Mere key-value list with each pair wrapped in a div", () => {
+    expect(markup).toBe(
+      '<dl class="mere-kv"><div><dt>Issuer</dt><dd>https://signet.example.org/t/demo/e/a</dd></div></dl>',
+    );
   });
 });
 
 describe("CopyableValue", () => {
-  const markup = renderToStaticMarkup(<CopyableValue value="abc" />);
+  const markup = renderToStaticMarkup(
+    <CopyableValue value="cardiac-risk" label="client ID" />,
+  );
 
-  it("shows a copy icon instead of the word", () => {
-    expect(markup).toContain("octicon-copy");
-    // Icon-only: the word "Copy" must not appear as button text. It still
-    // appears in the accessible name, so assert on the element text only.
-    expect(markup).not.toMatch(/>Copy</u);
+  it("shows the value as code that wraps rather than scrolls", () => {
+    // A scrolling region would need to be focusable to be reachable from the
+    // keyboard; wrapping needs nothing.
+    expect(markup).toContain('class="signet-copyable"');
+    expect(markup).toContain("<code>cardiac-risk</code>");
   });
 
-  it("keeps an accessible name on the icon-only button", () => {
-    expect(markup).toContain('aria-label="Copy"');
-  });
-
-  it("names the value in the accessible name when labelled", () => {
-    const labelled = renderToStaticMarkup(
-      <CopyableValue value="abc" label="Issuer" />,
+  it("copies with a quiet, small, icon-only button named for the value", () => {
+    expect(markup).toContain(
+      'class="mere-btn mere-btn-quiet mere-btn-sm mere-btn-icon"',
     );
-    expect(labelled).toContain('aria-label="Copy Issuer"');
+    expect(markup).toContain('aria-label="Copy client ID"');
+    expect(markup).toContain("lucide-copy");
   });
 
-  it("gives the icon-only button a 44px touch target below sm", () => {
-    // `btn-xs` is 24px square, which is the smallest control in the console and
-    // the one most often reached for on a phone.
-    expect(markup).toContain("max-sm:min-h-11");
-    expect(markup).toContain("max-sm:min-w-11");
+  it("is named plain Copy when no label is given", () => {
+    expect(renderToStaticMarkup(<CopyableValue value="x" />)).toContain(
+      'aria-label="Copy"',
+    );
   });
 });

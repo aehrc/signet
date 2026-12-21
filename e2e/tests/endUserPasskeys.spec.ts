@@ -76,17 +76,17 @@ async function expectSignedIn(page: Page, user: TestUser): Promise<void> {
 /**
  * The panel with the given heading.
  *
- * Panels are sections without an accessible name, so they are found by the heading
- * they contain. Scoping to one matters on the management page, where the passkey
- * and password panels each ask for the current password. `.card` excludes the
- * Account security section that encloses both.
+ * Panels are found by the heading they contain. Scoping to one matters on the
+ * management page, where the passkey and password panels each ask for the current
+ * password. `.mere-panel` excludes the Account security section that encloses
+ * both, which is a plain section because panels do not nest.
  *
  * @param page - The page holding the panel.
  * @param title - The panel's heading.
  */
 function panel(page: Page, title: string): Locator {
   return page
-    .locator("section.card")
+    .locator("section.mere-panel")
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 }
 
@@ -163,7 +163,7 @@ test.describe("end-user passkeys", () => {
       // The console lists the passkey on the account, and an administrator removes it.
       await page.goto(detailUrl);
       const passkeys = panel(page, "Passkeys");
-      await expect(passkeys.getByText(name)).toBeVisible();
+      await expect(passkeys.getByRole("rowheader", { name })).toBeVisible();
       page.once("dialog", (dialog) => {
         void dialog.accept();
       });

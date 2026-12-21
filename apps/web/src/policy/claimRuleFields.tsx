@@ -16,11 +16,10 @@
  * string. A value that is already a non-string is shown read-only, with a note, rather
  * than being stringified into something different.
  *
- * The value input and the inserter beside it are the two smallest controls in the
- * console - `input-sm` at 12px, and a `select-sm` capped at 128px - which makes them the
- * two most in need of the responsive sizing every other control gets from `fields.tsx`.
- * They are raw elements rather than a `TextField` because the pair shares one row and a
- * caret position, so the sizing is repeated here rather than inherited.
+ * The value input and the inserter beside it are raw elements rather than a `TextField`,
+ * because the pair shares one row and a caret position. They take Mere's control
+ * classes, so they are sized like every other control - at 16px on a phone, which does
+ * not zoom into them.
  *
  * Author: John Grimes
  */
@@ -29,6 +28,7 @@ import { useState } from "react";
 
 import { conditionOptions } from "./rules.js";
 import { insertVariable, variablesFor } from "./variables.js";
+import { WarningAlert } from "./warningAlert.js";
 import { SelectField, TextField } from "../components/fields.js";
 
 import type { ConditionKind } from "./rules.js";
@@ -93,10 +93,10 @@ export function ClaimRuleFields({
     <>
       {withCondition ? (
         shape === undefined ? (
-          <p className="text-warning text-xs max-sm:text-base">
+          <WarningAlert>
             This rule&apos;s condition combines fields the builder does not
             offer. Edit it in the code view; nothing here will change it.
-          </p>
+          </WarningAlert>
         ) : (
           <>
             <SelectField
@@ -208,23 +208,19 @@ function EmitRows({
   const entries = Object.entries(emit);
 
   return (
-    <fieldset className="fieldset min-w-0">
-      <legend className="fieldset-legend text-sm max-sm:text-base">
-        Emits
-      </legend>
+    <fieldset className="mere-field signet-emits">
+      <legend className="mere-label">Emits</legend>
 
       {entries.length === 0 ? (
-        <p className="label whitespace-normal text-xs max-sm:text-base">
+        <p className="mere-hint">
           Nothing yet. A rule that emits nothing has no effect.
         </p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="signet-plain-list signet-rule-list">
           {entries.map(([name, value]) => (
-            <li key={name} className="flex flex-wrap items-end gap-2">
-              <code className="bg-base-200 rounded-field px-2 py-1 font-mono text-xs">
-                {name}
-              </code>
-              <div className="min-w-48 flex-1">
+            <li key={name} className="signet-emit-row">
+              <code>{name}</code>
+              <div className="signet-emit-value">
                 {typeof value === "string" ? (
                   <ValueField
                     name={name}
@@ -236,9 +232,9 @@ function EmitRows({
                     }}
                   />
                 ) : (
-                  <p className="text-base-content/70 font-mono text-xs break-all">
-                    {JSON.stringify(value)}{" "}
-                    <span className="text-warning">
+                  <p>
+                    <code className="signet-chip">{JSON.stringify(value)}</code>{" "}
+                    <span className="signet-warning">
                       - not a string; edit in the code view
                     </span>
                   </p>
@@ -247,7 +243,7 @@ function EmitRows({
               {disabled ? null : (
                 <button
                   type="button"
-                  className="btn btn-ghost btn-xs text-error"
+                  className="mere-btn mere-btn-quiet mere-btn-sm"
                   onClick={() => {
                     const { [name]: _dropped, ...rest } = emit;
                     onChange(rest);
@@ -262,18 +258,16 @@ function EmitRows({
       )}
 
       {disabled ? null : (
-        <div className="mt-2 flex items-end gap-2">
-          <div className="flex-1">
-            <TextField
-              label="Add a claim"
-              value={newName}
-              onChange={setNewName}
-              hint="The claim name as it appears in the token."
-            />
-          </div>
+        <div className="signet-add-claim">
+          <TextField
+            label="Add a claim"
+            value={newName}
+            onChange={setNewName}
+            hint="The claim name as it appears in the token."
+          />
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="mere-btn"
             disabled={newName.trim().length === 0}
             onClick={() => {
               onChange({ ...emit, [newName.trim()]: "" });
@@ -307,15 +301,14 @@ function ValueField({
   const [caret, setCaret] = useState(value.length);
 
   return (
-    <div className="flex items-end gap-1">
-      <label className="flex-1">
-        <span className="sr-only">{`Value for ${name}`}</span>
+    <div className="signet-value-field">
+      <label>
+        <span className="mere-visually-hidden">{`Value for ${name}`}</span>
         <input
           type="text"
-          className="input input-bordered input-sm w-full font-mono text-xs max-sm:min-h-11 max-sm:text-base"
+          className="mere-input signet-mono"
           value={value}
           disabled={disabled}
-          aria-label={`Value for ${name}`}
           onChange={(event) => {
             setCaret(event.currentTarget.selectionStart ?? value.length);
             onChange(event.currentTarget.value);
@@ -327,7 +320,7 @@ function ValueField({
       </label>
       {disabled ? null : (
         <select
-          className="select select-bordered select-sm max-w-32 max-sm:min-h-11 max-sm:text-base"
+          className="mere-select signet-inserter"
           aria-label={`Insert a variable into ${name}`}
           value=""
           onChange={(event) => {

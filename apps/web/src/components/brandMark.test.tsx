@@ -68,6 +68,25 @@ describe("BrandMark", () => {
     expect(render(BRANDING)).not.toContain("<source");
   });
 
+  it("holds its box at the logo's height in every state", () => {
+    // The box is the same in all three states, so the page does not jump when
+    // the logo arrives.
+    for (const branding of [undefined, null, BRANDING]) {
+      expect(render(branding)).toStartWith('<div class="signet-brand-mark"');
+    }
+  });
+
+  it("shrinks to the top bar's height when asked to be small", () => {
+    const markup = renderToStaticMarkup(
+      <BrandingContext value={BRANDING}>
+        <BrandMark small />
+      </BrandingContext>,
+    );
+    expect(markup).toStartWith(
+      '<div class="signet-brand-mark signet-brand-mark-small"',
+    );
+  });
+
   it("shows neither while the branding is still loading", () => {
     // Showing the wordmark and then swapping in a logo would flash Signet's name on
     // a page that is about to carry somebody else's.

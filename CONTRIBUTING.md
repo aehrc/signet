@@ -96,6 +96,13 @@ a first contribution most often runs into:
   prose and in identifiers.
 - Files are named in lower camel case, except React components, which are
   Pascal case.
+- **The web app is built on Mere**, a design system of plain CSS tokens and
+  `mere-` component classes over semantic HTML.
+  Mere's stylesheets are copied unchanged into `apps/web/design-system/`; do
+  not edit them. Signet's own CSS lives beside the code it styles, uses
+  `signet-` classes, and takes every colour and size from a Mere token -
+  `bun run lint` fails on a literal (`scripts/checkTokens.mjs`). Icons are
+  [Lucide](https://lucide.dev), through `lucide-react`.
 
 Formatting is Prettier with its defaults, and it is checked in CI:
 

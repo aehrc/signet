@@ -93,7 +93,7 @@ export function EndpointOverviewPage() {
             <CopyableValue value={`${endpoint.issuer}/jwks`} label="JWKS URL" />
           </DetailRow>
           <DetailRow label="Expected audience">
-            <code className="font-mono text-xs">{endpoint.audience}</code>
+            <code>{endpoint.audience}</code>
           </DetailRow>
           <DetailRow label="Advertised scopes">
             <Chips values={endpoint.scopesSupported} />
@@ -131,21 +131,25 @@ function HapiInterceptorRow({
 }: Readonly<{ readonly tenant: string; readonly endpointSlug: string }>) {
   return (
     <DetailRow label="HAPI FHIR">
-      <a
-        className="btn btn-soft btn-primary btn-xs mb-1"
-        href={endpointPath(
-          tenant,
-          endpointSlug,
-          "/integrations/hapi-interceptor",
-        )}
-      >
-        Download interceptor
-      </a>
-      <p className="text-base-content/60 mt-1 text-xs max-sm:text-base">
-        HAPI reads no token by itself - its authorization interceptor is Java
-        you write. This generates that file for this endpoint, so the two sides
-        of the handshake cannot disagree.
-      </p>
+      <div className="signet-named-value">
+        <div className="mere-row">
+          <a
+            className="mere-btn"
+            href={endpointPath(
+              tenant,
+              endpointSlug,
+              "/integrations/hapi-interceptor",
+            )}
+          >
+            Download interceptor
+          </a>
+        </div>
+        <p className="signet-muted">
+          HAPI reads no token by itself - its authorization interceptor is Java
+          you write. This generates that file for this endpoint, so the two
+          sides of the handshake cannot disagree.
+        </p>
+      </div>
     </DetailRow>
   );
 }
@@ -235,49 +239,45 @@ function SettingsPanel({ disabled }: Readonly<{ readonly disabled: boolean }>) {
         disabled={disabled}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          label="Access token lifetime (seconds)"
-          value={edited.accessTokenTtl}
-          onChange={setAccessTokenTtl}
-          error={issues["accessTokenTtl"]}
-          hint={`Currently ${formatDuration(endpoint.accessTokenTtl)}. A resource server cannot revoke an access token, so this is the window a leaked one still works in.`}
-          disabled={disabled}
-        />
-        <TextField
-          label="Refresh token lifetime (seconds)"
-          value={edited.refreshTokenTtl}
-          onChange={setRefreshTokenTtl}
-          error={issues["refreshTokenTtl"]}
-          hint={`Currently ${formatDuration(endpoint.refreshTokenTtl)}.`}
-          disabled={disabled}
-        />
-      </div>
+      <TextField
+        label="Access token lifetime (seconds)"
+        value={edited.accessTokenTtl}
+        onChange={setAccessTokenTtl}
+        error={issues["accessTokenTtl"]}
+        hint={`Currently ${formatDuration(endpoint.accessTokenTtl)}. A resource server cannot revoke an access token, so this is the window a leaked one still works in.`}
+        disabled={disabled}
+      />
+      <TextField
+        label="Refresh token lifetime (seconds)"
+        value={edited.refreshTokenTtl}
+        onChange={setRefreshTokenTtl}
+        error={issues["refreshTokenTtl"]}
+        hint={`Currently ${formatDuration(endpoint.refreshTokenTtl)}.`}
+        disabled={disabled}
+      />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          label="End-user authentication"
-          value={edited.authMode}
-          onChange={setAuthMode}
-          error={issues["authMode"]}
-          options={[
-            { value: "local", label: "Local accounts" },
-            { value: "persona", label: "Persona picker" },
-            { value: "oidc", label: "Upstream OpenID Connect" },
-          ]}
-        />
-        <SelectField
-          label="Consent"
-          value={edited.consentMode}
-          onChange={setConsentMode}
-          error={issues["consentMode"]}
-          options={[
-            { value: "always", label: "Ask every time" },
-            { value: "remember", label: "Remember the decision" },
-            { value: "auto", label: "Approve without asking" },
-          ]}
-        />
-      </div>
+      <SelectField
+        label="End-user authentication"
+        value={edited.authMode}
+        onChange={setAuthMode}
+        error={issues["authMode"]}
+        options={[
+          { value: "local", label: "Local accounts" },
+          { value: "persona", label: "Persona picker" },
+          { value: "oidc", label: "Upstream OpenID Connect" },
+        ]}
+      />
+      <SelectField
+        label="Consent"
+        value={edited.consentMode}
+        onChange={setConsentMode}
+        error={issues["consentMode"]}
+        options={[
+          { value: "always", label: "Ask every time" },
+          { value: "remember", label: "Remember the decision" },
+          { value: "auto", label: "Approve without asking" },
+        ]}
+      />
 
       <TextAreaField
         label="Sign-in page message"
@@ -373,7 +373,7 @@ function CapabilitiesPanel({
         update.mutate(patch);
       }}
     >
-      <div className="grid gap-1 sm:grid-cols-2">
+      <div className="signet-check-group">
         {names.map((name) => (
           <CheckboxField
             key={name}

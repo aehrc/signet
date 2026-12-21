@@ -26,11 +26,11 @@ interface PolicyDiffProps {
   readonly after: string;
 }
 
-/** Tailwind classes per change kind, from theme tokens. */
+/** The class each kind of line is coloured by. */
 const CHANGE_CLASSES = {
-  added: "bg-success/10 text-success",
-  removed: "bg-error/10 text-error",
-  kept: "text-base-content/70",
+  added: "signet-diff-line signet-diff-added",
+  removed: "signet-diff-line signet-diff-removed",
+  kept: "signet-diff-line signet-diff-kept",
 } as const;
 
 /** The change marker, so colour is not carrying the meaning alone. */
@@ -43,29 +43,38 @@ export function PolicyDiff({ before, after }: Readonly<PolicyDiffProps>) {
   const abridged = withoutUnchangedRuns(lines);
 
   return (
-    <div>
-      <p className="text-base-content/70 mb-2 text-sm max-sm:text-base">
+    <div className="mere-stack">
+      <p className="signet-muted">
         {countOf(summary.added, "line")} added,{" "}
         {countOf(summary.removed, "line")} removed, against the published
         version.
       </p>
-      <pre className="border-base-300 rounded-box max-h-80 overflow-auto border font-mono text-xs">
+      {/* A region that can be focused, so the diff can be scrolled from the
+          keyboard as well as with a pointer. Lines are spans rather than divs,
+          which a `pre` may not hold. */}
+      <pre
+        className="signet-code-block signet-diff"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        role="region"
+        aria-label="Changes"
+      >
         {abridged.map((entry, index) =>
           entry.change === "elided" ? (
-            <div
+            <span
               key={`elided-${String(index)}`}
-              className="bg-base-200 text-base-content/50 px-3 py-1"
+              className="signet-diff-line signet-diff-elided"
             >
               … {countOf(entry.count, "unchanged line")}
-            </div>
+            </span>
           ) : (
-            <div
+            <span
               key={`${String(entry.before ?? 0)}-${String(entry.after ?? 0)}-${String(index)}`}
-              className={`px-3 ${CHANGE_CLASSES[entry.change]}`}
+              className={CHANGE_CLASSES[entry.change]}
             >
               <span aria-hidden="true">{MARKERS[entry.change]}</span>
               {entry.text}
-            </div>
+            </span>
           ),
         )}
       </pre>

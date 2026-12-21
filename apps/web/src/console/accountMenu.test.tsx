@@ -4,7 +4,7 @@
  */
 
 /**
- * The account menu's icons, asserted from server-rendered markup.
+ * The account menu, asserted from server-rendered markup.
  *
  * Author: John Grimes
  */
@@ -24,27 +24,44 @@ describe("AccountMenu", () => {
     />,
   );
 
-  it("marks the trigger with a chevron octicon rather than a glyph", () => {
-    expect(markup).toContain("octicon-chevron-down");
-    expect(markup).not.toContain("▾");
+  it("opens a Mere menu from a quiet trigger named for the account", () => {
+    expect(markup).toContain('aria-label="Account menu for alex@example.org"');
+    expect(markup).toContain('aria-haspopup="menu"');
+    expect(markup).toContain('class="mere-btn mere-btn-quiet"');
+    expect(markup).toContain("lucide-chevron-down");
   });
 
-  it("marks the passkey item with the passkey octicon", () => {
-    expect(markup).toContain("octicon-passkey-fill");
+  it("shows an account icon and the identity, which a phone hides", () => {
+    // The label carries the class that hides it below 48rem; the trigger's
+    // accessible name still names the account.
+    expect(markup).toContain("lucide-circle-user");
+    expect(markup).toContain(
+      '<span class="signet-account-label">alex@example.org</span>',
+    );
   });
 
-  it("marks the sign-out item with the sign-out octicon", () => {
-    expect(markup).toContain("octicon-sign-out");
+  it("aligns the menu with the trigger's end, at the right of the top bar", () => {
+    expect(markup).toContain('class="mere-menu mere-menu-end"');
   });
 
-  it("reads its trigger at 16px below sm", () => {
-    // `btn-sm` is 12px, and the trigger carries the signed-in identity - the
-    // one thing in the navbar somebody reads rather than presses.
-    expect(markup).toContain("max-w-48 max-sm:min-h-11 max-sm:text-base");
+  it("offers passkeys and sign-out, each with its Lucide icon", () => {
+    expect(markup).toMatch(/role="menuitem"[^>]*>.*lucide-key-round.*Passkeys/);
+    expect(markup).toMatch(/role="menuitem"[^>]*>.*lucide-log-out.*Sign out/);
   });
 
-  it("reads the bare sign-out button at 16px below sm", () => {
-    // The shape a personal access token gets: no menu, one button.
+  it("marks sign-out disabled while signing out", () => {
+    const signingOut = renderToStaticMarkup(
+      <AccountMenu
+        label="alex@example.org"
+        signingOut
+        onManagePasskeys={() => undefined}
+        onSignOut={() => undefined}
+      />,
+    );
+    expect(signingOut).toContain('aria-disabled="true"');
+  });
+
+  it("gives a token, which has no account to manage, a bare sign-out button", () => {
     const bare = renderToStaticMarkup(
       <AccountMenu
         label="ci-token"
@@ -52,8 +69,9 @@ describe("AccountMenu", () => {
         onSignOut={() => undefined}
       />,
     );
+    expect(bare).not.toContain("mere-menu");
     expect(bare).toContain(
-      "btn btn-ghost btn-sm max-sm:min-h-11 max-sm:text-base",
+      '<button type="button" class="mere-btn mere-btn-quiet">Sign out</button>',
     );
   });
 });

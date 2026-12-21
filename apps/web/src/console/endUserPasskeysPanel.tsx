@@ -96,9 +96,7 @@ export function EndUserPasskeysPanel({
                 : undefined
             }
           />
-          <span className="text-base-content/60 text-xs max-sm:text-base">
-            {passkeyCountLabel(passkeys.data.length)}
-          </span>
+          <p className="mere-hint">{passkeyCountLabel(passkeys.data.length)}</p>
         </>
       ) : null}
     </Panel>

@@ -6,14 +6,21 @@
 /**
  * The tenant's logo: what its end users see in place of the Signet wordmark.
  *
- * The preview draws each colour scheme in that scheme's own theme, by nesting a
- * `data-theme`, rather than in whichever scheme the operator's own system happens to
- * be in. A logo with dark lettering looks fine on the operator's light screen and is
- * invisible to a patient whose phone is in dark mode, and the only way to see that
- * before the patient does is to be shown both.
+ * The preview draws each colour scheme in that scheme's own colours, rather than in
+ * whichever scheme the operator's own system happens to be in. A logo with dark
+ * lettering looks fine on the operator's light screen and is invisible to a patient
+ * whose phone is in dark mode, and the only way to see that before the patient does
+ * is to be shown both.
+ *
+ * Each preview box sets its own `color-scheme`. Mere's colour tokens are
+ * `light-dark()` pairs held in custom properties, which resolve against the scheme
+ * of the element that uses them, so the surface, border and text inside a box take
+ * that box's scheme whatever the page's is.
  *
  * Author: John Grimes
  */
+
+import { useId } from "react";
 
 import { describeError } from "../api/errors.js";
 import { useRemoveLogo, useUploadLogo } from "../api/queries.js";
@@ -55,7 +62,7 @@ export function LogoPanel({ tenant, mayAdminister }: Readonly<LogoPanelProps>) {
         <>
           <Preview branding={branding} />
           {mayAdminister ? (
-            <div className="flex flex-col gap-4">
+            <div className="mere-stack">
               {(["light", "dark"] as const).map((variant) => (
                 <VariantRow
                   key={variant}
@@ -94,9 +101,7 @@ export function LogoPanel({ tenant, mayAdminister }: Readonly<LogoPanelProps>) {
               ))}
             </div>
           ) : (
-            <p className="text-base-content/70 text-sm max-sm:text-base">
-              Only an owner or an admin may change the logo.
-            </p>
+            <p>Only an owner or an admin may change the logo.</p>
           )}
         </>
       )}
@@ -121,39 +126,38 @@ export function LogoPanel({ tenant, mayAdminister }: Readonly<LogoPanelProps>) {
   );
 }
 
-/** The header each colour scheme will show, drawn in that scheme's theme. */
+/** The header each colour scheme will show, drawn in that scheme's colours. */
 function Preview({ branding }: Readonly<{ branding: TenantBranding | null }>) {
   const schemes = [
-    { theme: "light", label: "Light scheme", url: branding?.logoUrl },
     {
-      theme: "dark",
+      scheme: "light",
+      className: "signet-logo-preview signet-scheme-light",
+      label: "Light scheme",
+      url: branding?.logoUrl,
+    },
+    {
+      scheme: "dark",
+      className: "signet-logo-preview signet-scheme-dark",
       label: "Dark scheme",
       url: branding?.darkLogoUrl ?? branding?.logoUrl,
     },
   ] as const;
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="signet-logo-previews">
       {schemes.map((scheme) => (
-        <figure
-          key={scheme.theme}
-          data-theme={scheme.theme}
-          className="bg-base-200 text-base-content border-base-300 flex min-w-48 flex-1 flex-col items-center gap-2 rounded-box border p-4"
-        >
-          <div className="flex h-20 items-center">
+        <figure key={scheme.scheme} className={scheme.className}>
+          <div className="signet-brand-mark">
             {scheme.url === undefined ? (
-              <span className="text-xl font-bold">Signet</span>
+              <span className="signet-wordmark">Signet</span>
             ) : (
               <img
                 src={scheme.url}
                 alt={`${branding?.name ?? ""} in the ${scheme.label.toLowerCase()}`}
-                className="h-20 w-auto max-w-full object-contain"
               />
             )}
           </div>
-          <figcaption className="text-base-content/70 text-xs max-sm:text-base">
-            {scheme.label}
-          </figcaption>
+          <figcaption className="mere-hint">{scheme.label}</figcaption>
         </figure>
       ))}
     </div>
@@ -180,21 +184,30 @@ function VariantRow({
   onRemove,
 }: Readonly<VariantRowProps>) {
   const label = VARIANT_LABELS[variant];
+  // Fixed rather than generated: the end-to-end suite uploads through `#logo-light`.
   const inputId = `logo-${variant}`;
+  const hintId = useId();
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="text-sm font-medium max-sm:text-base">
+    <div className="mere-field">
+      <label htmlFor={inputId} className="mere-label">
         {held
           ? `Replace the ${label.toLowerCase()}`
           : `Upload a ${label.toLowerCase()}`}
       </label>
-      <div className="flex flex-wrap items-center gap-3">
+      <p className="mere-hint" id={hintId}>
+        {disabledReason ??
+          (variant === "light"
+            ? "Shown on every end-user page."
+            : "Optional. Shown instead of the logo when the reader's system uses a dark colour scheme.")}
+      </p>
+      <div className="mere-row">
         <input
           id={inputId}
           type="file"
           accept={ACCEPTED_FILES}
-          className="file-input w-full max-w-xs max-sm:min-h-11 max-sm:text-base"
+          className="signet-file-input"
+          aria-describedby={hintId}
           disabled={pending || disabledReason !== undefined}
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -208,7 +221,7 @@ function VariantRow({
         {held ? (
           <button
             type="button"
-            className="btn btn-ghost btn-sm text-error"
+            className="mere-btn mere-btn-quiet"
             disabled={pending}
             onClick={onRemove}
           >
@@ -216,12 +229,6 @@ function VariantRow({
           </button>
         ) : null}
       </div>
-      <span className="text-base-content/60 text-xs max-sm:text-base">
-        {disabledReason ??
-          (variant === "light"
-            ? "Shown on every end-user page."
-            : "Optional. Shown instead of the logo when the reader's system uses a dark colour scheme.")}
-      </span>
     </div>
   );
 }

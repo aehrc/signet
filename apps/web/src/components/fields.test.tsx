@@ -4,18 +4,9 @@
  */
 
 /**
- * The form controls' mobile sizing, asserted from their server-rendered markup.
- *
- * One defect drives most of this file: a mobile browser zooms the page when a
- * focused input's text is under 16px, and every control here inherits daisyUI's
- * 14px. The zoom is not undone when the field is left, so a form filled on a
- * phone ends up sideways-scrolled through no action of the reader's. The fix is
- * a responsive bump, so the desktop's denser rendering is untouched - which is
- * why each assertion below is on a `max-sm:` class rather than on a plain one.
- *
- * The remaining assertions are touch targets, for the same reason and with the
- * same division of labour: static markup can hold that a control asks for 44px,
- * and `e2e/tests/responsive.spec.ts` measures that the browser gives it.
+ * The form controls, asserted from server-rendered markup against Mere's field
+ * contract: a label, an optional hint, one control and an optional error, in that
+ * order, with the hint and error linked to the control.
  *
  * Author: John Grimes
  */
@@ -26,7 +17,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   CheckboxField,
   FormFooter,
-  ListField,
   RadioField,
   SaveRow,
   SelectField,
@@ -35,207 +25,133 @@ import {
   TextField,
 } from "./fields.js";
 
-/** Every field renders the same legend frame, so it is asserted once. */
-describe("a field's legend", () => {
-  const markup = renderToStaticMarkup(
-    <TextField label="Client identifier" value="" onChange={() => undefined} />,
-  );
+/** Does nothing; the controls need a change handler to render as controlled. */
+function ignore(): void {
+  // Static markup never fires a change.
+}
 
-  it("is a fieldset legend that reads at 16px below sm", () => {
-    expect(markup).toContain(
-      "fieldset-legend whitespace-normal max-sm:text-base",
-    );
-  });
-
-  it("names the control from the legend", () => {
-    expect(markup).toMatch(/<legend id="([^"]+)"/);
-    const legendId = /<legend id="([^"]+)"/.exec(markup)?.[1];
-    expect(markup).toContain(`aria-labelledby="${legendId ?? ""}"`);
-  });
-});
-
-/**
- * The hint and the error are the two sentences a field can carry, and both are
- * prose the reader has to act on: one says what to type, the other says why what
- * was typed was refused. Both are 12px on the desktop, which is the smallest text
- * in any form.
- */
-describe("a field's hint and error", () => {
-  const markup = renderToStaticMarkup(
-    <TextField
-      label="Client identifier"
-      value=""
-      onChange={() => undefined}
-      hint="Lower case, no spaces."
-      error="Already taken."
-    />,
-  );
-
-  it("reads the hint at 16px below sm", () => {
-    expect(markup).toContain("mt-1 text-xs max-sm:text-base");
-  });
-
-  it("reads the error at 16px below sm", () => {
-    expect(markup).toContain("text-error mt-1 text-xs max-sm:text-base");
-  });
-});
-
-describe("SaveRow", () => {
-  const markup = renderToStaticMarkup(
-    <SaveRow label="Save" hasChanges={false} pending={false} />,
-  );
-
-  it("reads the reason the button is disabled at 16px below sm", () => {
-    // Visibility of system status: the only thing on screen saying why a press
-    // would do nothing, and the smallest text beside it.
-    expect(markup).toContain("text-xs max-sm:text-base");
-  });
-});
+/** The value of `attribute` on the first element whose tag is `tag`. */
+function attributeOf(markup: string, tag: string, attribute: string) {
+  const element =
+    new RegExp(String.raw`<${tag}\b[^>]*>`).exec(markup)?.[0] ?? "";
+  return new RegExp(`${attribute}="([^"]*)"`).exec(element)?.[1];
+}
 
 describe("TextField", () => {
   const markup = renderToStaticMarkup(
     <TextField
-      label="Client identifier"
-      value="stub-app"
-      onChange={() => undefined}
+      label="Client name"
+      value="Cardiac"
+      onChange={ignore}
+      hint="Shown on the consent screen."
+      error="Enter a name."
     />,
   );
 
-  it("renders its input at 16px below sm, so the browser does not zoom it", () => {
+  it("is a Mere field whose label names the input", () => {
+    expect(markup).toStartWith('<div class="mere-field">');
+    const id = attributeOf(markup, "input", "id");
+    expect(id).toBeDefined();
     expect(markup).toContain(
-      "input input-bordered w-full max-sm:min-h-11 max-sm:text-base",
+      `<label class="mere-label" for="${id ?? ""}">Client name</label>`,
     );
   });
 
-  it("offers a 44px tall target below sm", () => {
-    // daisyUI's input is 40px tall, which is a field a thumb misses the edge of.
-    expect(markup).toContain("max-sm:min-h-11");
+  it("orders the label, the hint, the control and the error", () => {
+    const order = ["mere-label", "mere-hint", "mere-input", "mere-error"].map(
+      (name) => markup.indexOf(name),
+    );
+    expect(order).toEqual([...order].toSorted((a, b) => a - b));
   });
 
-  it("still fills the width it is given", () => {
-    expect(markup).toContain("w-full");
+  it("links the hint and the error to the input", () => {
+    const describedBy = attributeOf(markup, "input", "aria-describedby") ?? "";
+    const hintId = /<p class="mere-hint" id="([^"]+)"/.exec(markup)?.[1];
+    const errorId = /<p class="mere-error" id="([^"]+)"/.exec(markup)?.[1];
+    expect(hintId).toBeDefined();
+    expect(describedBy.split(" ").toSorted()).toEqual(
+      [hintId ?? "", errorId ?? ""].toSorted(),
+    );
+  });
+
+  it("marks the input invalid while it carries an error", () => {
+    expect(attributeOf(markup, "input", "aria-invalid")).toBe("true");
+  });
+
+  it("is neither invalid nor described when it has no error and no hint", () => {
+    const plain = renderToStaticMarkup(
+      <TextField label="Name" value="" onChange={ignore} />,
+    );
+    expect(plain).not.toContain("aria-invalid");
+    expect(plain).not.toContain("aria-describedby");
+    expect(plain).not.toContain("mere-error");
+  });
+
+  it("uses the Mere input class", () => {
+    expect(attributeOf(markup, "input", "class")).toBe("mere-input");
   });
 });
 
 describe("TextAreaField", () => {
-  it("renders at 16px below sm", () => {
+  it("uses the Mere textarea class", () => {
     const markup = renderToStaticMarkup(
-      <TextAreaField
-        label="Redirect URIs"
-        value=""
-        onChange={() => undefined}
-      />,
+      <TextAreaField label="Notes" value="" onChange={ignore} />,
     );
-    expect(markup).toContain(
-      "textarea textarea-bordered w-full max-sm:text-base",
-    );
+    expect(attributeOf(markup, "textarea", "class")).toBe("mere-textarea");
   });
 
-  it("keeps 16px below sm even where the desktop uses 12px monospace", () => {
-    // The monospace variant is what {@link ListField} renders, and it is the
-    // smallest text in any form: 12px, on the field most often pasted into.
+  it("sets a monospace value in the code face", () => {
+    // Only the face changes: the size stays the input size, so a phone does not
+    // zoom the page when the field takes focus.
     const markup = renderToStaticMarkup(
-      <ListField label="Redirect URIs" value="" onChange={() => undefined} />,
+      <TextAreaField label="URIs" value="" onChange={ignore} monospace />,
     );
-    expect(markup).toContain("font-mono text-xs");
-    // Tailwind emits variant utilities after unvariant ones, so the responsive
-    // size wins inside the media query without the desktop size being dropped.
-    expect(markup).toContain("max-sm:text-base");
+    expect(attributeOf(markup, "textarea", "class")).toBe(
+      "mere-textarea signet-mono",
+    );
   });
 });
 
 describe("SelectField", () => {
-  const markup = renderToStaticMarkup(
-    <SelectField
-      label="Status"
-      value="active"
-      options={[{ value: "active", label: "Active" }]}
-      onChange={() => undefined}
-    />,
-  );
-
-  it("renders at 16px below sm", () => {
-    expect(markup).toContain(
-      "select select-bordered w-full max-sm:min-h-11 max-sm:text-base",
+  it("uses the Mere select class and keeps every option", () => {
+    const markup = renderToStaticMarkup(
+      <SelectField
+        label="Kind"
+        value="b"
+        onChange={ignore}
+        options={[
+          { value: "a", label: "Apple" },
+          { value: "b", label: "Banana" },
+        ]}
+      />,
     );
-  });
-
-  it("offers a 44px tall target below sm", () => {
-    expect(markup).toContain("max-sm:min-h-11");
+    expect(attributeOf(markup, "select", "class")).toBe("mere-select");
+    expect(markup).toContain('<option value="a">Apple</option>');
+    expect(markup).toContain('<option value="b" selected="">Banana</option>');
   });
 });
 
 describe("CheckboxField", () => {
   const markup = renderToStaticMarkup(
     <CheckboxField
-      label="This is a persona"
-      checked={false}
-      onChange={() => undefined}
-      hint="Personas stand in for a real account during a demonstration."
+      label="Confidential client"
+      checked
+      onChange={ignore}
+      hint="Holds a secret."
     />,
   );
 
-  it("offers a 44px tall target below sm", () => {
-    // The box itself stays small; the label is what is tapped, so the label is
-    // what has to be big enough to hit.
-    expect(markup).toContain("max-sm:min-h-11");
+  it("wraps the box in a Mere check label so the text is the target", () => {
+    expect(markup).toMatch(
+      /<label class="mere-check"><input [^>]*class="mere-checkbox"[^>]*\/>Confidential client<\/label>/,
+    );
   });
 
-  it("reads its label at 16px below sm", () => {
-    expect(markup).toContain("max-sm:text-base");
-  });
-
-  it("reads its hint at 16px below sm", () => {
-    expect(markup).toContain("ml-7 text-xs max-sm:text-base");
-  });
-});
-
-describe("SubmitButton", () => {
-  const markup = renderToStaticMarkup(
-    <SubmitButton>Save settings</SubmitButton>,
-  );
-
-  it("offers a 44px touch target below sm", () => {
-    // daisyUI's small button is 32px tall, so the responsive minimum is what
-    // keeps the thumb target at 44px on a phone.
-    expect(markup).toContain("btn btn-sm btn-primary max-sm:min-h-11");
-  });
-
-  it("reads its label at 16px below sm", () => {
-    // Sized on the button itself as well as by the panel around it, because a
-    // form is not always inside a panel.
-    expect(markup).toContain("max-sm:text-base");
-  });
-});
-
-describe("FormFooter", () => {
-  const markup = renderToStaticMarkup(
-    <FormFooter
-      error={null}
-      issues={{}}
-      pending={false}
-      submitLabel="Register"
-      onCancel={() => undefined}
-    />,
-  );
-
-  it("wraps its buttons rather than letting them overflow", () => {
-    expect(markup).toContain("flex flex-wrap gap-2");
-  });
-
-  it("sizes Cancel to match the submit button", () => {
-    // A default-sized ghost button is 8px taller than the small submit button
-    // beside it, which reads as a misaligned pair.
-    expect(markup).toContain("btn btn-sm btn-ghost");
-  });
-
-  it("offers a 44px touch target on Cancel below sm", () => {
-    expect(markup).toContain("btn btn-sm btn-ghost max-sm:min-h-11");
-  });
-
-  it("reads Cancel at 16px below sm", () => {
+  it("links the hint to the box and keeps it out of the label", () => {
+    const hintId = attributeOf(markup, "p", "id");
+    expect(attributeOf(markup, "input", "aria-describedby")).toBe(hintId);
     expect(markup).toContain(
-      "btn btn-sm btn-ghost max-sm:min-h-11 max-sm:text-base",
+      `<p class="mere-hint signet-check-hint" id="${hintId ?? ""}">Holds a secret.</p>`,
     );
   });
 });
@@ -243,35 +159,120 @@ describe("FormFooter", () => {
 describe("RadioField", () => {
   const markup = renderToStaticMarkup(
     <RadioField
-      label="Kind"
-      name="kind"
+      label="Client type"
+      name="type"
       value=""
-      onChange={() => undefined}
-      hint="Cannot be changed afterwards."
+      onChange={ignore}
       required
+      hint="Cannot be changed later."
       options={[
-        { value: "smart", label: "SMART on FHIR", description: "For FHIR." },
-        { value: "oauth", label: "OAuth", description: "For anything else." },
+        {
+          value: "public",
+          label: "Public",
+          description: "Runs in a browser.",
+        },
+        { value: "confidential", label: "Confidential" },
       ]}
     />,
   );
 
-  it("renders one required radio per option, none chosen", () => {
-    expect(markup.match(/type="radio"/g)?.length).toBe(2);
-    expect(markup.match(/required=""/g)?.length).toBe(2);
+  it("is a fieldset named by its legend", () => {
+    expect(markup).toStartWith('<fieldset class="mere-field"');
+    expect(markup).toContain('<legend class="mere-label">Client type</legend>');
+  });
+
+  it("renders one required Mere radio per option, none chosen", () => {
+    expect(markup.match(/class="mere-radio"/g)).toHaveLength(2);
+    expect(markup.match(/required=""/g)).toHaveLength(2);
     expect(markup).not.toContain("checked");
   });
 
-  it("describes each option beside its label", () => {
-    expect(markup).toContain("SMART on FHIR");
-    expect(markup).toContain("For anything else.");
+  it("describes an option beside its label, inside the tap target", () => {
+    expect(markup).toContain(
+      '<span class="mere-hint">Runs in a browser.</span>',
+    );
   });
 
-  it("gives each option a whole-row tap target below sm", () => {
-    expect(markup).toContain("max-sm:min-h-11");
+  it("links the hint to the group", () => {
+    const hintId = attributeOf(markup, "p", "id");
+    expect(attributeOf(markup, "fieldset", "aria-describedby")).toBe(hintId);
+  });
+});
+
+describe("SubmitButton", () => {
+  it("is the primary Mere button", () => {
+    expect(renderToStaticMarkup(<SubmitButton>Save</SubmitButton>)).toBe(
+      '<button type="submit" class="mere-btn mere-btn-primary">Save</button>',
+    );
   });
 
-  it("shows the hint", () => {
-    expect(markup).toContain("Cannot be changed afterwards.");
+  it("shows Mere's busy state and cannot be pressed twice while pending", () => {
+    const markup = renderToStaticMarkup(
+      <SubmitButton pending>Saving</SubmitButton>,
+    );
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain('disabled=""');
+  });
+});
+
+describe("FormFooter", () => {
+  it("offers the submit button first and Cancel as a secondary button", () => {
+    const markup = renderToStaticMarkup(
+      <FormFooter
+        error={null}
+        issues={{}}
+        pending={false}
+        submitLabel="Create client"
+        onCancel={ignore}
+      />,
+    );
+    expect(markup).toBe(
+      '<div class="mere-row"><button type="submit" class="mere-btn mere-btn-primary">Create client</button><button type="button" class="mere-btn">Cancel</button></div>',
+    );
+  });
+
+  it("reports a failure with no field issues as a danger alert", () => {
+    const markup = renderToStaticMarkup(
+      <FormFooter
+        error={new Error("Network down")}
+        issues={{}}
+        pending={false}
+        submitLabel="Create client"
+      />,
+    );
+    expect(markup).toContain("mere-alert-danger");
+  });
+
+  it("leaves a failure with field issues to the fields", () => {
+    const markup = renderToStaticMarkup(
+      <FormFooter
+        error={new Error("Invalid")}
+        issues={{ name: "Enter a name." }}
+        pending={false}
+        submitLabel="Create client"
+      />,
+    );
+    expect(markup).not.toContain("mere-alert");
+  });
+});
+
+describe("SaveRow", () => {
+  it("says why the button is disabled when nothing has changed", () => {
+    const markup = renderToStaticMarkup(
+      <SaveRow label="Save" hasChanges={false} pending={false} />,
+    );
+    expect(markup).toContain('disabled=""');
+    expect(markup).toContain(
+      '<span class="mere-hint">Nothing has changed.</span>',
+    );
+  });
+
+  it("says nothing beside an enabled button", () => {
+    const markup = renderToStaticMarkup(
+      <SaveRow label="Save" hasChanges pending={false} />,
+    );
+    expect(markup).toBe(
+      '<div class="mere-row"><button type="submit" class="mere-btn mere-btn-primary">Save</button></div>',
+    );
   });
 });

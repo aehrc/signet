@@ -14,8 +14,8 @@ import { use } from "react";
 import { BrandingContext } from "./brandingContext.js";
 
 interface BrandMarkProps {
-  /** Classes for the box the mark sits in, typically its alignment. */
-  readonly className?: string;
+  /** Sized to sit in the top bar rather than above a centred panel. */
+  readonly small?: boolean;
 }
 
 /**
@@ -25,10 +25,14 @@ interface BrandMarkProps {
  * The box is the same height in every state, so the page does not jump when a logo
  * arrives. While the branding loads the box is empty: showing the wordmark first
  * would flash Signet's name on a page that is about to carry somebody else's.
+ *
+ * @returns The mark in a box of fixed height.
  */
-export function BrandMark({ className = "" }: Readonly<BrandMarkProps>) {
+export function BrandMark({ small = false }: Readonly<BrandMarkProps>) {
   const branding = use(BrandingContext);
-  const box = `flex h-20 items-center ${className}`;
+  const box = small
+    ? "signet-brand-mark signet-brand-mark-small"
+    : "signet-brand-mark";
 
   if (branding === undefined) {
     return <div className={box} aria-hidden="true" />;
@@ -36,7 +40,7 @@ export function BrandMark({ className = "" }: Readonly<BrandMarkProps>) {
   if (branding === null) {
     return (
       <div className={box}>
-        <p className="text-xl font-bold">Signet</p>
+        <span className="signet-wordmark">Signet</span>
       </div>
     );
   }
@@ -49,11 +53,7 @@ export function BrandMark({ className = "" }: Readonly<BrandMarkProps>) {
             media="(prefers-color-scheme: dark)"
           />
         )}
-        <img
-          src={branding.logoUrl}
-          alt={branding.name}
-          className="h-20 w-auto max-w-full object-contain"
-        />
+        <img src={branding.logoUrl} alt={branding.name} />
       </picture>
     </div>
   );

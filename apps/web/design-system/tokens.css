@@ -1,0 +1,258 @@
+/*
+ * Mere design tokens, version 0.4.0.
+ * Author: John Grimes
+ *
+ * Copy this file into a project unchanged. To adjust a token for one project,
+ * redeclare it on :root in a separate stylesheet. Unlayered declarations take
+ * precedence over the "mere" layer whatever the order of the files.
+ */
+
+@layer mere.tokens, mere.base, mere.components;
+
+/*
+ * Atkinson Hyperlegible Next and Mono, variable: weights 200 to 800. Next has
+ * proportional figures unless tabular-nums is set. Both slash the zero.
+ */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/AtkinsonHyperlegibleNext-Roman.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/AtkinsonHyperlegibleNext-Italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/AtkinsonHyperlegibleMono-Roman.woff2") format("woff2");
+}
+
+@layer mere.tokens {
+  :root {
+    /*
+     * Theme. Colours follow the operating system setting. Set
+     * data-theme="light" or data-theme="dark" on <html> to force one.
+     */
+    color-scheme: light dark;
+
+    /* Surfaces, from the page background up to floating overlays. */
+    --color-canvas: light-dark(#f3f8f9, #070b0c);
+    --color-surface: light-dark(#ffffff, #0f1415);
+    --color-surface-subtle: light-dark(#f2f7f8, #14191b);
+    --color-surface-hover: light-dark(#eaf0f3, #1c2123);
+    --color-surface-active: light-dark(#e1e8ea, #252a2c);
+    --color-surface-selected: light-dark(#e9f2fe, #1e3049);
+    --color-overlay: light-dark(#ffffff, #191e1f);
+
+    /*
+     * Borders. "border" separates regions and is decorative. "border-control"
+     * marks the edge of an interactive control and holds 3:1 against surfaces.
+     */
+    --color-border: light-dark(#dae1e3, #282e2f);
+    --color-border-control: light-dark(#848a8c, #676d6f);
+    --color-border-control-hover: light-dark(#505759, #a6acae);
+
+    /* Text. */
+    --color-text: light-dark(#10171a, #e8eced);
+    --color-text-muted: light-dark(#515a5c, #a2a9ab);
+    --color-text-disabled: light-dark(#93999c, #72797b);
+    --color-text-on-accent: light-dark(#ffffff, #ffffff);
+    --color-text-on-danger: light-dark(#ffffff, #ffffff);
+
+    /*
+     * Accent. "accent" fills controls and carries "text-on-accent".
+     * "accent-text" is for links and other accent-coloured text on a surface.
+     */
+    --color-accent: light-dark(#3074c6, #3074c6);
+    --color-accent-hover: light-dark(#2565b1, #2565b1);
+    --color-accent-active: light-dark(#215798, #215798);
+    --color-accent-text: light-dark(#2a69b5, #4b9cff);
+    --color-focus: light-dark(#3986e2, #3785e2);
+
+    /* Status. Each has text, a tinted background and a border for the tint. */
+    --color-success-text: light-dark(#0c7d48, #47b777);
+    --color-success-subtle: light-dark(#e1fae8, #0e2c1a);
+    --color-success-border: light-dark(#9bdcb1, #185b37);
+    --color-warning-text: light-dark(#966000, #d09033);
+    --color-warning-subtle: light-dark(#fef2d5, #342105);
+    --color-warning-border: light-dark(#e6c686, #6b4300);
+    --color-danger-text: light-dark(#b21f43, #e87684);
+    --color-danger-subtle: light-dark(#fcefef, #3a1a1e);
+    --color-danger-border: light-dark(#fdb4ba, #76363e);
+    --color-info-text: light-dark(#0573a0, #37aae3);
+    --color-info-subtle: light-dark(#e6f5fe, #06293a);
+    --color-info-border: light-dark(#8fd5fd, #0a5475);
+
+    /* Filled danger controls, carrying "text-on-danger". */
+    --color-danger: light-dark(#b21f43, #ce3e59);
+    --color-danger-hover: light-dark(#9f0a37, #ba304c);
+
+    /* Scrim behind a modal dialog. Components apply it at half strength. */
+    --color-backdrop: light-dark(#10171a, #000000);
+
+    /*
+     * Charts. chart-1 to chart-8 are categorical: the Okabe-Ito hues, with
+     * lightness adjusted so each holds 3:1 against surfaces. Use them in
+     * order, and always pair colour with a label or a shape. chart-seq-1 to
+     * chart-seq-5 are sequential, from least to most.
+     */
+    --color-chart-1: light-dark(#054980, #badbfe);
+    --color-chart-2: light-dark(#6f3600, #df9b44);
+    --color-chart-3: light-dark(#0f825e, #54f8bd);
+    --color-chart-4: light-dark(#a33e25, #cc572a);
+    --color-chart-5: light-dark(#b85c8b, #ad6689);
+    --color-chart-6: light-dark(#3590bf, #40befd);
+    --color-chart-7: light-dark(#918112, #f4e151);
+    --color-chart-8: light-dark(#54585e, #b9bec4);
+    --color-chart-seq-1: light-dark(#d7e8fe, #0f3057);
+    --color-chart-seq-2: light-dark(#98c4fe, #1e508b);
+    --color-chart-seq-3: light-dark(#4197fe, #2e72c4);
+    --color-chart-seq-4: light-dark(#286cbd, #509efe);
+    --color-chart-seq-5: light-dark(#17457a, #aed1ff);
+
+    /*
+     * Typography. Sizes are in rem so they follow the reader's font setting.
+     * The touch density, further down, enlarges some of them.
+     */
+    --font-sans:
+      "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI",
+      sans-serif;
+    --font-mono:
+      "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", "Cascadia Mono",
+      Menlo, Consolas, monospace;
+    --font-size-sm: 0.75rem; /* 12px */
+    --font-size-code: 0.8125rem; /* 13px */
+    --font-size-md: 0.875rem; /* 14px, body */
+    --font-size-lg: 1rem; /* 16px */
+    --font-size-xl: 1.25rem; /* 20px */
+    --font-size-2xl: 1.5rem; /* 24px */
+    --line-height-sm: 1rem; /* 16px */
+    --line-height-md: 1.25rem; /* 20px */
+    --line-height-lg: 1.5rem; /* 24px */
+    --line-height-xl: 1.75rem; /* 28px */
+    --line-height-2xl: 2rem; /* 32px */
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+
+    /* Space, on a 4px unit. The number is the multiple of 4px. */
+    --space-05: 0.125rem; /* 2px */
+    --space-1: 0.25rem; /* 4px */
+    --space-2: 0.5rem; /* 8px */
+    --space-3: 0.75rem; /* 12px */
+    --space-4: 1rem; /* 16px */
+    --space-6: 1.5rem; /* 24px */
+    --space-8: 2rem; /* 32px */
+    --space-12: 3rem; /* 48px */
+
+    /* Sizes. The touch density, further down, enlarges the first four. */
+    --size-control: 2rem; /* 32px: buttons, inputs, table rows */
+    --size-control-sm: 1.5rem; /* 24px: the WCAG 2.2 AA target minimum */
+    --size-icon: 1rem; /* 16px */
+    --size-topbar: 3rem; /* 48px */
+    --size-bottombar: 3.5rem; /* 56px: the side navigation as a bottom bar */
+    --size-sidenav: 15rem; /* 240px */
+    --size-measure: 40rem; /* 640px: forms and running text */
+    --size-dialog: 32rem; /* 512px */
+    --size-toast: 24rem; /* 384px */
+    --size-list: 20rem; /* 320px: the list pane of a list-detail layout */
+    --size-menu: 12rem; /* 192px: minimum width of a menu */
+    --size-term: 10rem; /* 160px: the term column of a key-value list */
+
+    /*
+     * Safe areas: the edges of a screen that a notch, rounded corners or the
+     * home indicator take up. They are zero on screens without them, and
+     * until the viewport meta tag includes viewport-fit=cover.
+     */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+
+    /* Shape. */
+    --radius-control: 4px;
+    --radius-container: 6px;
+    --radius-full: 999px;
+    --border-width: 1px;
+    --border-width-strong: 2px; /* selected tab, chevrons, spinner */
+    --focus-width: 2px;
+    --focus-offset: 2px;
+    --shadow-overlay: 0 8px 24px -4px
+      light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.6));
+
+    /*
+     * Motion. State changes only. Under reduced motion, transitions are
+     * instant and the spinner turns slowly so it still shows activity.
+     */
+    --duration-fast: 120ms;
+    --duration-delay: 400ms; /* wait before a tooltip appears */
+    --duration-spin: 800ms;
+    --duration-pulse: 1000ms;
+    --easing: ease-out;
+
+    /* Stacking. */
+    --z-sticky: 10;
+    --z-overlay: 100;
+    --z-toast: 200;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /*
+   * Density. Sizes follow the pointing device: compact for a mouse or
+   * trackpad, touch for a finger. Touch makes controls 44px high, and body
+   * text 16px, below which iOS zooms the page into a focused input. Set
+   * data-density="compact" or data-density="touch" on <html> to force one.
+   * The two rules that follow declare the same values.
+   */
+  @media (pointer: coarse) {
+    :root:not([data-density="compact"]) {
+      --font-size-sm: 0.8125rem; /* 13px */
+      --font-size-code: 0.9375rem; /* 15px */
+      --font-size-md: 1rem; /* 16px, body */
+      --font-size-lg: 1.125rem; /* 18px */
+      --line-height-sm: 1.125rem; /* 18px */
+      --line-height-md: 1.5rem; /* 24px */
+      --size-control: 2.75rem; /* 44px: the touch target size */
+      --size-control-sm: 2.25rem; /* 36px */
+      --size-icon: 1.25rem; /* 20px */
+      --size-topbar: 3.5rem; /* 56px */
+    }
+  }
+
+  :root[data-density="touch"] {
+    --font-size-sm: 0.8125rem; /* 13px */
+    --font-size-code: 0.9375rem; /* 15px */
+    --font-size-md: 1rem; /* 16px, body */
+    --font-size-lg: 1.125rem; /* 18px */
+    --line-height-sm: 1.125rem; /* 18px */
+    --line-height-md: 1.5rem; /* 24px */
+    --size-control: 2.75rem; /* 44px: the touch target size */
+    --size-control-sm: 2.25rem; /* 36px */
+    --size-icon: 1.25rem; /* 20px */
+    --size-topbar: 3.5rem; /* 56px */
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0ms;
+      --duration-spin: 2400ms;
+    }
+  }
+}

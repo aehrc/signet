@@ -39,10 +39,6 @@ import { describeCeremonyFailure } from "../passkeys/wording.js";
 const NO_PASSKEY =
   "If you have not added a passkey to your account, ask whoever manages your account for a new invitation link. Opening it lets you choose a new password.";
 
-/** A text-sized button: the way between signing in and recovering a password. */
-const SWITCH_BUTTON =
-  "link link-hover self-start text-sm max-sm:min-h-11 max-sm:text-base";
-
 interface ManageSignInProps {
   readonly tenant: string;
   readonly endpoint: string;
@@ -97,7 +93,7 @@ function SignIn({ tenant, endpoint, onForgotten }: Readonly<SignInProps>) {
       subtitle="Sign in to see which apps can use your record, and to withdraw any of them."
     >
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           signIn.mutate({ username, password });
@@ -125,9 +121,7 @@ function SignIn({ tenant, endpoint, onForgotten }: Readonly<SignInProps>) {
           <SubmitButton pending={signIn.isPending}>Sign in</SubmitButton>
         </div>
       </form>
-      <button type="button" className={SWITCH_BUTTON} onClick={onForgotten}>
-        Forgot your password?
-      </button>
+      <SwitchButton onClick={onForgotten}>Forgot your password?</SwitchButton>
       <PasskeySignInButton
         pending={passkeySignIn.isPending}
         failure={passkeySignIn.error}
@@ -173,7 +167,7 @@ function RecoverPassword({
     >
       {supported ? (
         <form
-          className="flex flex-col gap-3"
+          className="mere-form"
           onSubmit={(event) => {
             event.preventDefault();
             if (choice.submit()) {
@@ -208,17 +202,40 @@ function RecoverPassword({
           reset from here.
         </InfoAlert>
       )}
-      <p className="text-base-content/70 text-sm max-sm:text-base">
-        {NO_PASSKEY}
-      </p>
+      <p>{NO_PASSKEY}</p>
+      <SwitchButton disabled={recovery.isPending} onClick={onBack}>
+        Back to sign in
+      </SwitchButton>
+    </CentredShell>
+  );
+}
+
+/**
+ * The way between signing in and recovering a password: a quiet button, so it
+ * does not compete with the form's own, at its content's width rather than
+ * stretched across the panel.
+ *
+ * @returns The button in a block of its own.
+ */
+function SwitchButton({
+  children,
+  disabled,
+  onClick,
+}: Readonly<{
+  readonly children: string;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+}>) {
+  return (
+    <div>
       <button
         type="button"
-        className={SWITCH_BUTTON}
-        disabled={recovery.isPending}
-        onClick={onBack}
+        className="mere-btn mere-btn-quiet"
+        disabled={disabled}
+        onClick={onClick}
       >
-        Back to sign in
+        {children}
       </button>
-    </CentredShell>
+    </div>
   );
 }

@@ -62,7 +62,7 @@ export function SignInPage() {
       subtitle="Signet is the authorization server for your FHIR servers, apps and APIs. Sign in to manage its endpoints."
     >
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           signIn.mutate(
@@ -125,7 +125,7 @@ export function SignInPage() {
           />
         ) : null}
 
-        <div className="mt-2">
+        <div className="mere-row">
           <SubmitButton pending={signIn.isPending}>Sign in</SubmitButton>
         </div>
       </form>

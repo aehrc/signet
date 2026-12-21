@@ -21,5 +21,9 @@ bun.lock
 # one checked out.
 .claude
 
+# Mere, copied unchanged from the design system. The copies must stay
+# byte-identical to Mere's own files, so nothing here may reformat them.
+apps/web/design-system
+
 # Helm templates are Go templates, not YAML - Prettier cannot parse them.
 deploy/helm/*/templates

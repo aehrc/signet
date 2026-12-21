@@ -61,8 +61,8 @@ export function EndpointLayout() {
         title={endpoint.data.name}
         description={
           <>
-            <span className="font-mono text-xs">{endpoint.data.issuer}</span>
-            <span className="mx-2">·</span>
+            <code>{endpoint.data.issuer}</code>
+            {" · "}
             <span>
               {audienceWording(endpoint.data.kind).fronting(
                 endpoint.data.audience,
@@ -85,29 +85,23 @@ export function EndpointLayout() {
         }
       />
 
-      {/* The tabs wrap onto four rows at 360px, which is fine; what is not is
-          daisyUI's 40px tab height, four pixels under what a thumb needs. */}
-      <div
-        role="tablist"
-        className="tabs tabs-border mb-6 max-sm:[&_.tab]:min-h-11"
-      >
+      {/* Each tab is its own URL, so these are links rather than ARIA tabs: the
+          NavLink marks the current one with aria-current, which is what Mere
+          draws as selected. On a phone the strip scrolls sideways. */}
+      <nav className="mere-tabs" aria-label="Endpoint">
         {endpointTabs(endpoint.data.kind).map((tab) => (
           <NavLink
             key={tab.path}
-            role="tab"
             // `end` only for the overview: every other tab has pages beneath it,
             // and an exact match would deselect the tab on a detail page.
             end={tab.path === ""}
             to={endpointRoute(console_.tenant, endpointSlug ?? "", tab.path)}
-            className={({ isActive }) =>
-              `tab gap-1.5 ${isActive ? "tab-active" : ""}`
-            }
+            className="mere-tab"
           >
-            <tab.icon size={14} />
             {tab.label}
           </NavLink>
         ))}
-      </div>
+      </nav>
 
       <Outlet context={context} />
     </>

@@ -15,18 +15,12 @@
  * A personal access token has no account menu to open - it is not a person, holds no
  * password and cannot manage passkeys - so it gets the sign-out button on its own.
  *
- * The trigger is `btn-sm`, which is 32px tall: fine beside a mouse pointer, under
- * the 44px a thumb needs. It is bumped below `sm` rather than everywhere, so the
- * navbar keeps its desktop density.
- *
  * Author: John Grimes
  */
 
-import {
-  ChevronDownIcon,
-  PasskeyFillIcon,
-  SignOutIcon,
-} from "@primer/octicons-react";
+import { CircleUserIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
+
+import { MenuButton } from "../components/menu.js";
 
 import type { ReactNode } from "react";
 
@@ -40,7 +34,11 @@ interface AccountMenuProps {
   readonly signingOut: boolean;
 }
 
-/** The trigger and its menu, or a bare sign-out button where there is no menu. */
+/**
+ * The trigger and its menu, or a bare sign-out button where there is no menu.
+ *
+ * @returns The account menu for the console's top bar.
+ */
 export function AccountMenu({
   label,
   onManagePasskeys,
@@ -50,13 +48,12 @@ export function AccountMenu({
   if (onManagePasskeys === undefined) {
     return (
       <>
-        <span className="text-base-content/60 hidden text-xs sm:inline">
-          {label}
-        </span>
+        <span className="mere-hint signet-truncate">{label}</span>
         <button
           type="button"
-          className="btn btn-ghost btn-sm max-sm:min-h-11 max-sm:text-base"
+          className="mere-btn mere-btn-quiet"
           disabled={signingOut}
+          aria-busy={signingOut ? true : undefined}
           onClick={onSignOut}
         >
           Sign out
@@ -66,32 +63,30 @@ export function AccountMenu({
   }
 
   return (
-    <div className="dropdown dropdown-end">
-      <button
-        type="button"
-        // daisyUI's dropdown opens on focus, so the trigger has to be focusable
-        // and has to say what it does - "alex@example.org" alone tells a screen
-        // reader nothing about what pressing it will reveal.
-        className="btn btn-ghost btn-sm max-w-48 max-sm:min-h-11 max-sm:text-base"
-        aria-label={`Account menu for ${label}`}
-      >
-        <span className="truncate">{label}</span>
-        <ChevronDownIcon size={12} />
-      </button>
-      <ul className="dropdown-content menu bg-base-100 rounded-box border-base-300 z-10 mt-1 w-52 border p-2 shadow max-sm:[&_button]:min-h-11 max-sm:[&_button]:text-base">
-        <li>
-          <button type="button" onClick={onManagePasskeys}>
-            <PasskeyFillIcon />
-            Passkeys
-          </button>
-        </li>
-        <li>
-          <button type="button" disabled={signingOut} onClick={onSignOut}>
-            <SignOutIcon />
-            Sign out
-          </button>
-        </li>
-      </ul>
-    </div>
+    <MenuButton
+      label={`Account menu for ${label}`}
+      trigger={
+        <>
+          <CircleUserIcon className="mere-icon" />
+          <span className="signet-account-label">{label}</span>
+        </>
+      }
+      end
+      items={[
+        {
+          key: "passkeys",
+          label: "Passkeys",
+          icon: <KeyRoundIcon className="mere-icon" />,
+          onSelect: onManagePasskeys,
+        },
+        {
+          key: "sign-out",
+          label: signingOut ? "Signing out" : "Sign out",
+          icon: <LogOutIcon className="mere-icon" />,
+          onSelect: onSignOut,
+          disabled: signingOut,
+        },
+      ]}
+    />
   );
 }

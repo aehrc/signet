@@ -10,7 +10,8 @@
  * contenteditable or an editor library. That keeps every behaviour the browser already
  * has - selection, undo, paste, a sane mobile keyboard - and costs one alignment
  * constraint: the two layers must use the same font, size and whitespace handling, which
- * is why both carry the same typography classes.
+ * is why both carry `signet-code-layer`. The colours each token kind takes, and why,
+ * are with that class in `policy.css`.
  *
  * Validation runs on every change and is shown rather than enforced: an operator midway
  * through typing a rule has invalid text, and refusing to let them continue would be
@@ -19,40 +20,28 @@
  * Author: John Grimes
  */
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import { lineForPath, tokenise } from "./highlight.js";
 
 import type { DocumentIssue } from "./document.js";
 import type { TokenKind } from "./highlight.js";
 
-/** Tailwind classes for each token kind, all from theme tokens. */
-const TOKEN_CLASSES: Readonly<Record<TokenKind, string>> = {
-  key: "text-primary",
-  string: "text-success",
-  template: "text-warning font-semibold",
-  number: "text-info",
-  keyword: "text-secondary",
-  punctuation: "text-base-content/50",
-  plain: "",
+/** The class each token kind is coloured by. Plain text takes the editor's own colour. */
+const TOKEN_CLASSES: Readonly<Record<TokenKind, string | undefined>> = {
+  key: "signet-token-key",
+  string: "signet-token-string",
+  template: "signet-token-template",
+  number: "signet-token-number",
+  keyword: "signet-token-keyword",
+  punctuation: "signet-token-punctuation",
+  plain: undefined,
 };
-
-/**
- * Typography both layers must share, or the highlighting drifts from the text.
- *
- * `max-sm:text-base` is on both for the same reason it is on every other control:
- * a mobile browser zooms into a focused field whose text is under 16px and does
- * not zoom back out. The line height is fixed at `leading-5` either way, so the
- * two layers still agree line for line at the larger size.
- */
-const EDITOR_TYPOGRAPHY =
-  "font-mono text-xs max-sm:text-base leading-5 whitespace-pre-wrap break-words p-3";
 
 interface CodeEditorProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly issues: readonly DocumentIssue[];
-  readonly rows?: number;
   readonly disabled?: boolean;
 }
 
@@ -61,19 +50,16 @@ export function CodeEditor({
   value,
   onChange,
   issues,
-  rows = 28,
   disabled,
 }: Readonly<CodeEditorProps>) {
   const tokens = useMemo(() => tokenise(value), [value]);
+  const issuesId = useId();
+  const invalid = issues.length > 0;
 
   return (
-    <div>
-      <div className="border-base-300 rounded-box relative overflow-hidden border">
-        <pre
-          aria-hidden="true"
-          className={`bg-base-200 m-0 overflow-hidden ${EDITOR_TYPOGRAPHY}`}
-          style={{ minHeight: `${String(rows * 1.25)}rem` }}
-        >
+    <div className="mere-field">
+      <div className="signet-code-editor">
+        <pre aria-hidden="true" className="signet-code-layer">
           {tokens.map((token, index) => (
             <span
               // Position is the identity here: tokens have no other, and the list is
@@ -86,8 +72,10 @@ export function CodeEditor({
           ))}
         </pre>
         <textarea
-          className={`absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-current outline-none ${EDITOR_TYPOGRAPHY}`}
+          className="signet-code-layer"
           aria-label="Policy document"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? issuesId : undefined}
           spellCheck={false}
           value={value}
           disabled={disabled}
@@ -97,16 +85,17 @@ export function CodeEditor({
         />
       </div>
 
-      {issues.length === 0 ? null : (
-        <ul className="mt-3 flex flex-col gap-1" aria-label="Policy problems">
+      {invalid ? (
+        <ul
+          className="signet-plain-list"
+          id={issuesId}
+          aria-label="Policy problems"
+        >
           {issues.map((issue) => {
             const line = lineForPath(value, issue.path);
             return (
-              <li
-                key={`${issue.path}-${issue.message}`}
-                className="text-error text-xs max-sm:text-base"
-              >
-                <code className="font-mono">
+              <li key={`${issue.path}-${issue.message}`} className="mere-error">
+                <code>
                   {issue.path === "" ? "document" : issue.path}
                   {line === undefined ? "" : ` (line ${String(line)})`}
                 </code>{" "}
@@ -115,7 +104,7 @@ export function CodeEditor({
             );
           })}
         </ul>
-      )}
+      ) : null}
     </div>
   );
 }

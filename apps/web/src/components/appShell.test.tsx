@@ -4,93 +4,116 @@
  */
 
 /**
- * The shell's icons and its mobile sizing, asserted from server-rendered markup.
+ * The two frames, asserted from server-rendered markup.
  *
- * The sizing assertions are about classes rather than about measured pixels,
- * because static markup has no layout: what a unit test can hold is that the
- * shell asks for a 44px target and 16px text below `sm`. That the browser then
- * gives it is measured by `e2e/tests/responsive.spec.ts` at a real viewport.
+ * Static markup has no layout, so what is held here is the Mere structure each
+ * frame asks for: the app shell's regions, the bottom bar's class and the
+ * current destination's `aria-current`. That the browser then lays it out as a
+ * bottom bar at 360px is measured by `e2e/tests/responsive.spec.ts`.
  *
  * Author: John Grimes
  */
 
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 
-import { AppShell, CentredShell } from "./appShell.js";
+import { AppShell, CentredShell, NavItem } from "./appShell.js";
 
-/**
- * The markup with its attribute escaping undone.
- *
- * Tailwind's arbitrary variants contain `&`, which React escapes inside an
- * attribute value, so the class as written in the source is not the string that
- * appears in the output.
- *
- * @param markup - Server-rendered markup.
- * @returns The same markup with `&amp;` read back as `&`.
- */
-function unescaped(markup: string): string {
-  return markup.replaceAll("&amp;", "&");
+/** Renders the console frame at `/t/demo/users`, with two destinations. */
+function renderShell(): string {
+  return renderToStaticMarkup(
+    <MemoryRouter initialEntries={["/t/demo/users"]}>
+      <AppShell
+        title="Demo tenant"
+        home="/t/demo"
+        navbarEnd={<button type="button">Account</button>}
+        navigation={
+          <>
+            <NavItem to="/t/demo" end icon={<svg />}>
+              Endpoints
+            </NavItem>
+            <NavItem to="/t/demo/users" icon={<svg />}>
+              Users
+            </NavItem>
+          </>
+        }
+      >
+        <p>content</p>
+      </AppShell>
+    </MemoryRouter>,
+  );
 }
 
 describe("AppShell", () => {
+  const markup = renderShell();
+
+  it("is a Mere app shell with a top bar and a main region", () => {
+    expect(markup).toContain('class="mere-shell"');
+    expect(markup).toContain('<header class="mere-topbar">');
+    expect(markup).toContain('<main class="mere-main">');
+  });
+
+  it("links the brand and the title home", () => {
+    expect(markup).toMatch(
+      /<a class="mere-topbar-brand[^"]*" href="\/t\/demo"/,
+    );
+    expect(markup).toContain("Demo tenant");
+  });
+
+  it("puts the global controls at the end of the top bar", () => {
+    expect(markup).toContain(
+      '<div class="mere-topbar-end"><button type="button">Account</button></div>',
+    );
+  });
+
+  it("lays the destinations out as a bottom bar on a phone", () => {
+    // Four destinations is within the two to five Mere allows a bottom bar.
+    expect(markup).toContain(
+      '<nav class="mere-sidenav mere-sidenav-bottom" aria-label="Main">',
+    );
+    expect(markup).toContain('<ul class="mere-sidenav-list">');
+  });
+
+  it("marks the destination the reader is on, and only that one", () => {
+    expect(markup).toMatch(
+      /<a aria-current="page" class="mere-sidenav-link[^"]*" href="\/t\/demo\/users"/,
+    );
+    expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
+  });
+
+  it("does not mark a parent route current when `end` is set", () => {
+    // Endpoints is `/t/demo`, which every console page sits under.
+    expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/t\/demo"/);
+  });
+
+  it("puts the navigation before the main region, as Mere requires", () => {
+    expect(markup.indexOf("mere-sidenav")).toBeLessThan(
+      markup.indexOf("mere-main"),
+    );
+  });
+
+  it("carries no drawer, so there is nothing to open on a phone", () => {
+    expect(markup).not.toContain("drawer");
+    expect(markup).not.toContain("Open navigation");
+  });
+});
+
+describe("AppShell without navigation", () => {
   const markup = renderToStaticMarkup(
-    <AppShell
-      title="Demo"
-      navigation={
-        <li>
-          <a href="/console">Endpoints</a>
-        </li>
-      }
-    >
-      <p>content</p>
-    </AppShell>,
+    <MemoryRouter>
+      <AppShell title="Signet">
+        <p>content</p>
+      </AppShell>
+    </MemoryRouter>,
   );
 
-  it("draws the drawer toggle with the three-bars octicon", () => {
-    expect(markup).toContain("octicon-three-bars");
+  it("renders no side navigation at all", () => {
+    expect(markup).not.toContain("mere-sidenav");
   });
 
-  it("keeps the toggle's accessible name", () => {
-    expect(markup).toContain('aria-label="Open navigation"');
-  });
-
-  it("gives the drawer toggle a 44px touch target below sm", () => {
-    // daisyUI's square button is 40px, which is under the touch minimum. The
-    // bump is responsive so desktop density is left alone.
-    expect(markup).toContain("max-sm:min-h-11");
-    expect(markup).toContain("max-sm:min-w-11");
-  });
-
-  it("gives every drawer navigation entry a 44px touch target below sm", () => {
-    // The entries are a caller's children, so the shell can only size them
-    // through a descendant selector on the menu it puts them in.
-    expect(unescaped(markup)).toContain("max-sm:[&_a]:min-h-11");
-  });
-
-  it("reads navigation entries at 16px below sm", () => {
-    // daisyUI's menu is 14px, which mobile browsers treat as small text.
-    expect(unescaped(markup)).toContain("max-sm:[&_a]:text-base");
-  });
-
-  it("clips a long title rather than letting it widen the navbar", () => {
-    // A tenant name is whatever its owner typed, and one long word with no
-    // break opportunity in it would otherwise push the navbar - and with it the
-    // page - wider than the viewport. The full name is still on the tenant
-    // switcher beside it.
-    expect(markup).toContain("min-w-0 flex-1 truncate px-2");
-  });
-
-  it("keeps the content column from being widened by what is inside it", () => {
-    // `drawer-content` is a grid item, and a grid item's automatic minimum size
-    // is its content's - so one over-wide child stretches the column, which is
-    // the page scrolling sideways one level up.
-    expect(markup).toContain("drawer-content flex min-h-screen min-w-0");
-  });
-
-  it("narrows the main area's padding below sm", () => {
-    // 24px of padding either side of a 360px viewport is 13% of the width.
-    expect(markup).toContain("flex-1 p-4 sm:p-6");
+  it("renders the brand as text rather than a link nowhere", () => {
+    expect(markup).not.toContain("<a ");
   });
 });
 
@@ -101,30 +124,24 @@ describe("CentredShell", () => {
     </CentredShell>,
   );
 
-  it("narrows the page padding below sm so the card fits 360px", () => {
-    expect(markup).toContain("justify-center p-4 sm:p-6");
+  it("is a main landmark holding one panel", () => {
+    expect(markup).toContain('<main class="signet-centred">');
+    expect(markup).toContain('class="mere-panel"');
   });
 
-  it("narrows the card's own padding below sm", () => {
-    expect(markup).toContain("card-body max-sm:p-4");
+  it("titles the page with its only heading", () => {
+    expect(markup).toMatch(/<h1[^>]*>Sign in<\/h1>/);
   });
 
-  it("restores 16px as the body size inside the card below sm", () => {
-    // The same daisyUI card default the console's panels carry: `--card-fs` is
-    // 0.875rem, so a consent screen's own text renders at 14px unless the
-    // property is put back.
-    expect(markup).toContain("max-sm:[--card-fs:1rem]");
+  it("names the panel from its title", () => {
+    const id = /<h1 id="([^"]+)"/.exec(markup)?.[1];
+    expect(id).toBeDefined();
+    expect(markup).toContain(`aria-labelledby="${id ?? ""}"`);
   });
 
-  it("reads its subtitle at 16px below sm", () => {
-    // The sentence saying what is being asked of the reader, on the surfaces
-    // where mobile is the normal case rather than the exception.
-    expect(markup).toContain("mt-1 text-sm max-sm:text-base");
-  });
-
-  it("reads the card's buttons at 16px below sm", () => {
-    // "Allow", "Deny", "Sign in": the three most consequential presses in the
-    // product, all of them daisyUI's 14px default.
-    expect(unescaped(markup)).toContain("max-sm:[&_.btn]:text-base");
+  it("writes the subtitle as body-size prose, not as a hint", () => {
+    // A hint is 13px on a phone; the sentence saying what is being asked of
+    // the reader is prose, and reads at body size.
+    expect(markup).toContain('<p class="signet-lede">To continue</p>');
   });
 });

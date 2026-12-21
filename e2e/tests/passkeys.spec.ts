@@ -78,7 +78,7 @@ async function closeDialogAndSignOut(page: Page): Promise<void> {
   await page
     .getByRole("button", { name: new RegExp("Account menu", "i") })
     .click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByLabel("Email")).toBeVisible();
 }
 

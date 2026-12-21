@@ -15,8 +15,8 @@
  * non-resource scope like `openid` - falls back to a plain text field, so the builder
  * never rewrites a value it did not fully parse.
  *
- * The five boxes stay five boxes on a phone. They wrap onto as many rows as they need
- * and each row is a 44px tap target, because the alternative - hiding them behind the
+ * The five boxes stay five boxes on a phone. They wrap onto as many rows as they need,
+ * each at the touch size Mere gives a checkbox's label, because the alternative - hiding them behind the
  * text field they exist to replace - would take the difference between `.rs` and
  * `.cruds` away from exactly the reader least able to check it.
  *
@@ -24,6 +24,7 @@
  */
 
 import { PERMISSION_ORDER } from "@signet/core";
+import { useId } from "react";
 
 import {
   COMMON_RESOURCE_TYPES,
@@ -59,6 +60,8 @@ export function PatternField({
   onChange,
   disabled,
 }: Readonly<PatternFieldProps>) {
+  const hintId = useId();
+
   if (kind === "oauth") {
     return (
       <TextField
@@ -94,17 +97,18 @@ export function PatternField({
   }
 
   return (
-    <fieldset className="border-base-300 rounded-box border p-3">
-      <legend className="px-1 text-sm max-sm:text-base font-medium">
-        {label}
-      </legend>
+    <fieldset
+      className="signet-pattern"
+      aria-describedby={hint === undefined ? undefined : hintId}
+    >
+      <legend className="mere-label">{label}</legend>
       {hint === undefined ? null : (
-        <p className="text-base-content/60 mb-2 text-xs max-sm:text-base">
+        <p className="mere-hint" id={hintId}>
           {hint}
         </p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="signet-field-pair">
         <SelectField
           label="Context"
           value={draft.context}
@@ -124,32 +128,25 @@ export function PatternField({
             );
           }}
         />
-        <div>
-          <TextField
-            label="Resource type"
-            value={draft.resourceType}
-            disabled={disabled}
-            hint="A FHIR resource type, or * for every type."
-            onChange={(resourceType) => {
-              onChange(formatPattern({ ...draft, resourceType }));
-            }}
-          />
-        </div>
+        <TextField
+          label="Resource type"
+          value={draft.resourceType}
+          disabled={disabled}
+          hint="A FHIR resource type, or * for every type."
+          onChange={(resourceType) => {
+            onChange(formatPattern({ ...draft, resourceType }));
+          }}
+        />
       </div>
 
-      <fieldset className="fieldset mt-2 min-w-0">
-        <legend className="fieldset-legend text-sm max-sm:text-base">
-          Permissions
-        </legend>
-        <div className="flex flex-wrap gap-3">
+      <fieldset className="mere-field">
+        <legend className="mere-label">Permissions</legend>
+        <div className="signet-check-row">
           {PERMISSION_ORDER.map((permission) => (
-            <label
-              key={permission}
-              className="flex cursor-pointer items-center gap-1 text-sm max-sm:min-h-11 max-sm:text-base"
-            >
+            <label key={permission} className="mere-check">
               <input
                 type="checkbox"
-                className="checkbox checkbox-xs"
+                className="mere-checkbox"
                 disabled={disabled}
                 checked={draft.permissions.includes(permission)}
                 onChange={(event) => {
@@ -165,20 +162,17 @@ export function PatternField({
                 }}
               />
               <span>
-                <code className="font-mono">{permission}</code>{" "}
-                {PERMISSION_LABELS[permission]}
+                <code>{permission}</code> {PERMISSION_LABELS[permission]}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      {/* The pattern as it will be stored. `break-all` because it is one word
-          with nothing in it to break at, and at 360px a long resource type puts
-          it past the edge of the card. */}
-      <p className="text-base-content/60 mt-2 font-mono text-xs break-all">
-        {value}
-      </p>
+      {/* The pattern as it will be stored. It may break between any two
+          characters because it is one word with nothing in it to break at, and
+          a long resource type would otherwise put it past the edge of the card. */}
+      <p className="mere-hint signet-mono signet-chip">{value}</p>
 
       {/* A datalist rather than a select: FHIR has around 150 resource types, and
           the field accepts anything the grammar does. */}

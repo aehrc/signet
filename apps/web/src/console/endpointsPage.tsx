@@ -45,7 +45,6 @@ import {
   endpointKindLabel,
 } from "../formatting/endpointKind.js";
 import { toneForStatus } from "../formatting/status.js";
-import { countOf } from "../formatting/values.js";
 
 import type { EndpointView } from "../api/types.js";
 import type { Column } from "../components/table.js";
@@ -64,16 +63,9 @@ export function EndpointsPage() {
       key: "name",
       header: "Endpoint",
       cell: (endpoint) => (
-        <div>
-          <Link
-            className="link link-hover font-medium"
-            to={endpointRoute(tenant, endpoint.slug)}
-          >
-            {endpoint.name}
-          </Link>
-          <div className="text-base-content/60 font-mono text-xs">
-            {endpoint.slug}
-          </div>
+        <div className="signet-name-cell">
+          <Link to={endpointRoute(tenant, endpoint.slug)}>{endpoint.name}</Link>
+          <span className="mere-hint signet-mono">{endpoint.slug}</span>
         </div>
       ),
     },
@@ -89,9 +81,7 @@ export function EndpointsPage() {
     {
       key: "audience",
       header: "Audience",
-      cell: (endpoint) => (
-        <span className="font-mono text-xs">{endpoint.audience}</span>
-      ),
+      cell: (endpoint) => <code>{endpoint.audience}</code>,
     },
     {
       key: "mode",
@@ -123,7 +113,7 @@ export function EndpointsPage() {
           mayCreate ? (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="mere-btn mere-btn-primary"
               onClick={() => {
                 setCreating((open) => !open);
               }}
@@ -143,47 +133,38 @@ export function EndpointsPage() {
         />
       ) : null}
 
-      <Panel
-        description={
-          endpoints.data === undefined
-            ? undefined
-            : countOf(endpoints.data.length, "endpoint")
-        }
-      >
-        {endpoints.isPending ? <Loading /> : null}
-        {endpoints.isError ? (
-          <ErrorAlert message={describeError(endpoints.error)} />
-        ) : null}
-        {endpoints.data === undefined ? null : (
-          <DataTable
-            columns={columns}
-            rows={endpoints.data}
-            rowKey={(endpoint) => endpoint.slug}
-            empty={
-              <EmptyState
-                title="No endpoints yet"
-                description="Create one for your FHIR server or your API, and Signet will issue tokens for it."
-              />
-            }
-          />
-        )}
-      </Panel>
+      {/* The table is its own container in Mere, so it sits on the page rather
+          than inside a panel. */}
+      {endpoints.isPending ? <Loading /> : null}
+      {endpoints.isError ? (
+        <ErrorAlert message={describeError(endpoints.error)} />
+      ) : null}
+      {endpoints.data === undefined ? null : (
+        <DataTable
+          label="Endpoints"
+          columns={columns}
+          rows={endpoints.data}
+          rowKey={(endpoint) => endpoint.slug}
+          empty={
+            <EmptyState
+              title="No endpoints yet"
+              description="Create one for your FHIR server or your API, and Signet will issue tokens for it."
+            />
+          }
+        />
+      )}
 
       {endpoints.data !== undefined && endpoints.data.length > 0 ? (
         <Panel
           title="Issuers"
           description="Copy an issuer into your server's or app's configuration, or reverse-proxy its discovery document from your own base URL."
         >
-          <div className="flex flex-col gap-3">
-            {endpoints.data.map((endpoint) => (
-              <div key={endpoint.slug}>
-                <p className="mb-1 text-sm max-sm:text-base font-medium">
-                  {endpoint.name}
-                </p>
-                <CopyableValue value={endpoint.issuer} label="issuer" />
-              </div>
-            ))}
-          </div>
+          {endpoints.data.map((endpoint) => (
+            <div key={endpoint.slug} className="signet-named-value">
+              <p className="signet-value-name">{endpoint.name}</p>
+              <CopyableValue value={endpoint.issuer} label="issuer" />
+            </div>
+          ))}
         </Panel>
       ) : null}
     </>
@@ -210,7 +191,7 @@ function CreateEndpointForm({
   return (
     <Panel title="New endpoint">
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           create.mutate(

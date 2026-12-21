@@ -86,14 +86,10 @@ function Invitation({
         title="Password set"
         subtitle="Your account is ready. Sign in with your username and the password you just chose."
       >
-        <p className="text-sm max-sm:text-base">
-          Your username is{" "}
-          <code className="font-mono font-semibold">
-            {accept.data.username}
-          </code>
-          .
+        <p className="signet-wrap">
+          Your username is <code>{accept.data.username}</code>.
         </p>
-        <p className="text-base-content/70 text-sm max-sm:text-base">
+        <p>
           Go back to the app or service you were invited to use, and sign in
           there. The same username and password work everywhere this account has
           been given access.
@@ -158,18 +154,16 @@ function ChoosePassword({
       <DetailList>
         <DetailRow label="Name">{details.displayName}</DetailRow>
         <DetailRow label="Username">
-          <code className="font-mono font-semibold">{details.username}</code>
+          <code>{details.username}</code>
         </DetailRow>
         <DetailRow label="Link expires">
           {formatInstant(details.expiresAt)}
         </DetailRow>
       </DetailList>
-      <p className="text-base-content/70 text-sm max-sm:text-base">
-        You will sign in with this username. The link works once.
-      </p>
+      <p>You will sign in with this username. The link works once.</p>
 
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (choice.submit()) {
@@ -191,9 +185,7 @@ function ChoosePassword({
 function InvalidLink({ message }: Readonly<{ readonly message: string }>) {
   return (
     <CentredShell title="This link does not work" subtitle={message}>
-      <p className="text-sm max-sm:text-base">
-        Ask whoever sent it to send you a new invitation.
-      </p>
+      <p>Ask whoever sent it to send you a new invitation.</p>
     </CentredShell>
   );
 }

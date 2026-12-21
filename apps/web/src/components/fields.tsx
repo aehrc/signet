@@ -12,20 +12,14 @@
  * secret - and the form show them against the right input without restating any of
  * them in the browser.
  *
- * Accessibility is structural rather than added: each field is a `fieldset` whose
- * `legend` is the label, the control is named from that legend with
- * `aria-labelledby`, and an error is linked with `aria-describedby` and marked
- * `aria-invalid`, so a screen reader reaches the message from the input.
+ * Each field follows Mere's contract: a label, an optional hint, one control and
+ * an optional error, in that order. The label names the control with `for`, and
+ * the hint and the error are linked with `aria-describedby`; an error also marks
+ * the control `aria-invalid`, which is the attribute Mere styles, so the look and
+ * what a screen reader hears cannot disagree.
  *
- * Every control carries `max-sm:text-base`, and that one class fixes the worst
- * mobile defect in the product. A mobile browser zooms the page when it focuses
- * an input whose text is under 16px - daisyUI's is 14px, and the monospace list
- * fields are 12px - and it does not zoom back out when the field is left, so a
- * form filled on a phone ends up sideways-scrolled through no action of the
- * reader's. Bumping the size responsively fixes it without touching the denser
- * rendering the desktop was designed around. The same reasoning gives the buttons
- * and the single-line controls `max-sm:min-h-11`: daisyUI's button and input are
- * both 40px tall, and a thumb wants 44.
+ * Nothing here is sized for a phone by hand. Mere's touch density makes inputs
+ * 44px tall and 16px, the size below which a mobile browser zooms a focused field.
  *
  * Author: John Grimes
  */
@@ -40,7 +34,6 @@ import type { ReactNode } from "react";
 /** The ids and validity a {@link FieldFrame} hands to its control. */
 interface FieldFrameIds {
   readonly id: string;
-  readonly labelledBy: string;
   readonly describedBy: string | undefined;
   readonly invalid: boolean;
 }
@@ -72,8 +65,7 @@ function stringControlProps(
     id: frame.id,
     value,
     disabled,
-    "aria-invalid": frame.invalid,
-    "aria-labelledby": frame.labelledBy,
+    "aria-invalid": frame.invalid ? true : undefined,
     "aria-describedby": frame.describedBy,
     onChange: (event: {
       readonly currentTarget: { readonly value: string };
@@ -83,7 +75,32 @@ function stringControlProps(
   };
 }
 
-/** The legend, hint and error around any control. */
+/**
+ * The ids of a field's hint and error, and the `aria-describedby` that links them.
+ *
+ * @param id - The field's own id.
+ * @param hint - The hint, if the field has one.
+ * @param error - The error, if the field has one.
+ * @returns The two ids, and the space-separated list of those in use.
+ */
+function describedIds(id: string, hint: ReactNode, error: string | undefined) {
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy =
+    [
+      hint === undefined ? undefined : hintId,
+      error === undefined ? undefined : errorId,
+    ]
+      .filter((value) => value !== undefined)
+      .join(" ") || undefined;
+  return { hintId, errorId, describedBy };
+}
+
+/**
+ * The label, hint and error around any single control, in Mere's order.
+ *
+ * @returns A Mere field.
+ */
 function FieldFrame({
   label,
   hint,
@@ -91,52 +108,25 @@ function FieldFrame({
   children,
 }: Readonly<FieldFrameProps>) {
   const id = useId();
-  const legendId = `${id}-legend`;
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  const describedBy =
-    [
-      error === undefined ? undefined : errorId,
-      hint === undefined ? undefined : hintId,
-    ]
-      .filter((value) => value !== undefined)
-      .join(" ") || undefined;
+  const { hintId, errorId, describedBy } = describedIds(id, hint, error);
 
   return (
-    // `min-w-0` because a fieldset's UA default of `min-inline-size: min-content`
-    // stops it shrinking inside the two-column grids, which is exactly the
-    // sideways scroll the responsive classes elsewhere exist to prevent.
-    <fieldset className="fieldset w-full min-w-0">
-      {/* A legend cannot carry `htmlFor`, so the control points back at it with
-          `aria-labelledby`. `whitespace-normal` because a long legend - "Maximum
-          exchanged-token lifetime (seconds)" is the worst of them - must wrap
-          rather than push the page sideways at 360px. */}
-      <legend
-        id={legendId}
-        className="fieldset-legend whitespace-normal max-sm:text-base"
-      >
+    <div className="mere-field">
+      <label className="mere-label" htmlFor={id}>
         {label}
-      </legend>
-      {children({
-        id,
-        labelledBy: legendId,
-        describedBy,
-        invalid: error !== undefined,
-      })}
+      </label>
       {hint === undefined ? null : (
-        <p
-          id={hintId}
-          className="label whitespace-normal mt-1 text-xs max-sm:text-base"
-        >
+        <p className="mere-hint" id={hintId}>
           {hint}
         </p>
       )}
+      {children({ id, describedBy, invalid: error !== undefined })}
       {error === undefined ? null : (
-        <p id={errorId} className="text-error mt-1 text-xs max-sm:text-base">
+        <p className="mere-error" id={errorId}>
           {error}
         </p>
       )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -172,7 +162,7 @@ export function TextField({
         <input
           {...stringControlProps(frame, value, onChange, disabled)}
           type={type}
-          className={`input input-bordered w-full max-sm:min-h-11 max-sm:text-base ${frame.invalid ? "input-error" : ""}`}
+          className="mere-input"
           placeholder={placeholder}
           required={required}
           autoComplete={autoComplete}
@@ -210,9 +200,9 @@ export function TextAreaField({
         <textarea
           {...stringControlProps(frame, value, onChange, disabled)}
           rows={rows}
-          className={`textarea textarea-bordered w-full max-sm:text-base ${
-            monospace === true ? "font-mono text-xs" : ""
-          } ${frame.invalid ? "textarea-error" : ""}`}
+          className={
+            monospace === true ? "mere-textarea signet-mono" : "mere-textarea"
+          }
         />
       )}
     </FieldFrame>
@@ -247,7 +237,7 @@ export function SelectField({
       {(frame) => (
         <select
           {...stringControlProps(frame, value, onChange, disabled)}
-          className={`select select-bordered w-full max-sm:min-h-11 max-sm:text-base ${frame.invalid ? "select-error" : ""}`}
+          className="mere-select"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -274,11 +264,11 @@ interface CheckboxFieldProps {
  * Laid out with the control before the label, unlike the text inputs, because a
  * column of checkboxes reads as a list when the boxes align.
  *
- * The label wraps the box rather than only pointing at it, so that the tap target
- * is the whole row - a 16px box is not something to aim a thumb at, and growing
- * the box itself to 44px would make a column of them look like a form of buttons.
- * The hint sits outside the label, indented to the label's text, because a
- * paragraph of explanation is not part of the control's accessible name.
+ * The label wraps the box, as Mere's check does, so the text is the target. The
+ * hint sits outside the label, indented to the label's text, because a paragraph
+ * of explanation is not part of the control's accessible name.
+ *
+ * @returns A Mere checkbox in its check label, with the hint below.
  */
 export function CheckboxField({
   label,
@@ -291,15 +281,11 @@ export function CheckboxField({
   const hintId = `${id}-hint`;
 
   return (
-    <div className="py-1">
-      <label
-        className="flex cursor-pointer items-start gap-3 text-sm max-sm:min-h-11 max-sm:items-center max-sm:text-base"
-        htmlFor={id}
-      >
+    <div className="mere-field">
+      <label className="mere-check">
         <input
-          id={id}
           type="checkbox"
-          className="checkbox checkbox-sm mt-1 max-sm:mt-0"
+          className="mere-checkbox"
           checked={checked}
           disabled={disabled}
           aria-describedby={hint === undefined ? undefined : hintId}
@@ -307,13 +293,10 @@ export function CheckboxField({
             onChange(event.currentTarget.checked);
           }}
         />
-        <span className="min-w-0">{label}</span>
+        {label}
       </label>
       {hint === undefined ? null : (
-        <p
-          id={hintId}
-          className="text-base-content/60 ml-7 text-xs max-sm:text-base"
-        >
+        <p className="mere-hint signet-check-hint" id={hintId}>
           {hint}
         </p>
       )}
@@ -348,7 +331,10 @@ interface RadioFieldProps {
  * nothing chosen, the browser refuses the form until one is picked.
  *
  * Each option's label wraps its radio, as `CheckboxField` does, so the whole row is
- * the tap target.
+ * the tap target. The group is a fieldset named by its legend, which is what Mere
+ * asks of a group of radios.
+ *
+ * @returns A Mere field holding one radio per option.
  */
 export function RadioField({
   label,
@@ -361,45 +347,45 @@ export function RadioField({
   required,
   disabled,
 }: Readonly<RadioFieldProps>) {
+  const id = useId();
+  const { hintId, errorId, describedBy } = describedIds(id, hint, error);
+
   return (
-    <FieldFrame label={label} hint={hint} error={error}>
-      {(frame) => (
-        <div
-          role="radiogroup"
-          aria-labelledby={frame.labelledBy}
-          aria-describedby={frame.describedBy}
-          className="flex flex-col gap-2"
-        >
-          {options.map((option) => (
-            <label
-              key={option.value}
-              className="flex cursor-pointer items-start gap-3 text-sm max-sm:min-h-11 max-sm:text-base"
-            >
-              <input
-                type="radio"
-                className="radio radio-sm mt-1"
-                name={name}
-                value={option.value}
-                checked={value === option.value}
-                required={required}
-                disabled={disabled}
-                onChange={() => {
-                  onChange(option.value);
-                }}
-              />
-              <span className="min-w-0">
-                <span className="font-medium">{option.label}</span>
-                {option.description === undefined ? null : (
-                  <span className="text-base-content/60 block text-xs max-sm:text-base">
-                    {option.description}
-                  </span>
-                )}
-              </span>
-            </label>
-          ))}
-        </div>
+    <fieldset className="mere-field" aria-describedby={describedBy}>
+      <legend className="mere-label">{label}</legend>
+      {hint === undefined ? null : (
+        <p className="mere-hint" id={hintId}>
+          {hint}
+        </p>
       )}
-    </FieldFrame>
+      {options.map((option) => (
+        <label key={option.value} className="mere-check signet-check-option">
+          <input
+            type="radio"
+            className="mere-radio"
+            name={name}
+            value={option.value}
+            checked={value === option.value}
+            required={required}
+            disabled={disabled}
+            onChange={() => {
+              onChange(option.value);
+            }}
+          />
+          <span className="signet-option-text">
+            <span>{option.label}</span>
+            {option.description === undefined ? null : (
+              <span className="mere-hint">{option.description}</span>
+            )}
+          </span>
+        </label>
+      ))}
+      {error === undefined ? null : (
+        <p className="mere-error" id={errorId}>
+          {error}
+        </p>
+      )}
+    </fieldset>
   );
 }
 
@@ -477,16 +463,12 @@ export function FormFooter({
   return (
     <>
       {showGeneral ? <ErrorAlert message={describeError(error)} /> : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="mere-row">
         <SubmitButton pending={pending} disabled={disabled}>
           {submitLabel}
         </SubmitButton>
         {onCancel === undefined ? null : (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost max-sm:min-h-11 max-sm:text-base"
-            onClick={onCancel}
-          >
+          <button type="button" className="mere-btn" onClick={onCancel}>
             Cancel
           </button>
         )}
@@ -538,7 +520,7 @@ export function PatchForm({
       }
     >
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (hasChanges) {
@@ -606,21 +588,19 @@ export function SaveRow({
   hasChanges,
   pending,
   disabledReason,
-  className,
 }: Readonly<{
   readonly label: string;
   readonly hasChanges: boolean;
   readonly pending: boolean;
   readonly disabledReason?: string | undefined;
-  readonly className?: string | undefined;
 }>) {
   return (
-    <div className={`flex flex-wrap items-center gap-3 ${className ?? ""}`}>
+    <div className="mere-row">
       <SubmitButton pending={pending} disabled={!hasChanges}>
         {label}
       </SubmitButton>
       {hasChanges ? null : (
-        <span className="text-base-content/60 text-xs max-sm:text-base">
+        <span className="mere-hint">
           {disabledReason ?? "Nothing has changed."}
         </span>
       )}
@@ -628,7 +608,14 @@ export function SaveRow({
   );
 }
 
-/** A submit button that shows progress and cannot be pressed twice. */
+/**
+ * A submit button that shows progress and cannot be pressed twice.
+ *
+ * `aria-busy` is what makes Mere draw its spinner; `disabled` is what stops a
+ * second press while the first is in flight.
+ *
+ * @returns The form's primary button.
+ */
 export function SubmitButton({
   children,
   pending,
@@ -641,12 +628,10 @@ export function SubmitButton({
   return (
     <button
       type="submit"
-      className="btn btn-sm btn-primary max-sm:min-h-11 max-sm:text-base"
+      className="mere-btn mere-btn-primary"
       disabled={pending === true || disabled === true}
+      aria-busy={pending === true ? true : undefined}
     >
-      {pending === true ? (
-        <span className="loading loading-spinner loading-xs" />
-      ) : null}
       {children}
     </button>
   );

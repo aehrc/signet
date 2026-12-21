@@ -7,11 +7,9 @@
  * The console frame's own form control, asserted from server-rendered markup.
  *
  * The tenant switcher is the one control in the console that is not built from
- * `components/fields.js`, so it is the one that can miss the mobile sizing those
- * components apply for every other field. It appears only for somebody who
- * belongs to more than one tenant, which the end-to-end stack does not seed, so a
- * markup assertion is what covers it - the browser measurement in
- * `e2e/tests/responsive.spec.ts` never reaches it.
+ * `components/fields.js`. It appears only for somebody who belongs to more than
+ * one tenant, which the end-to-end stack does not seed, so a markup assertion is
+ * what covers it.
  *
  * Author: John Grimes
  */
@@ -32,14 +30,11 @@ describe("TenantSwitcher", () => {
     />,
   );
 
-  it("offers a 44px tall target below sm", () => {
-    // daisyUI's `select-sm` is 32px, which is the shortest control in the
-    // navbar and sits beside the account menu at the edge of the screen.
-    expect(markup).toContain("max-sm:min-h-11");
-  });
-
-  it("reads at 16px below sm, so opening it does not zoom the page", () => {
-    expect(markup).toContain("max-sm:text-base");
+  it("is a Mere select named for what it does", () => {
+    // Mere's touch density makes it 44px tall and 16px on a phone, so opening
+    // it does not zoom the page.
+    expect(markup).toContain('class="mere-select signet-tenant-switcher"');
+    expect(markup).toContain('aria-label="Switch tenant"');
   });
 
   it("selects the tenant the URL names", () => {

@@ -18,18 +18,6 @@
  * Author: John Grimes
  */
 
-import {
-  AppsIcon,
-  HomeIcon,
-  IdBadgeIcon,
-  InboxIcon,
-  KeyIcon,
-  LawIcon,
-  RocketIcon,
-  VerifiedIcon,
-} from "@primer/octicons-react";
-
-import type { Icon } from "@primer/octicons-react";
 import type { EndpointKind } from "@signet/core";
 
 /** Where the console lives within the application. */
@@ -75,20 +63,18 @@ export function endUserRoute(tenant: string, userId: string): string {
 export interface EndpointTab {
   readonly path: string;
   readonly label: string;
-  /** Drawn beside the label in the tab bar. */
-  readonly icon: Icon;
 }
 
 /** The tabs an endpoint's pages are reached by, in the order they are shown. */
 export const ENDPOINT_TABS: readonly EndpointTab[] = [
-  { path: "", label: "Overview", icon: HomeIcon },
-  { path: "/clients", label: "Clients", icon: AppsIcon },
-  { path: "/policy", label: "Policy", icon: LawIcon },
-  { path: "/keys", label: "Keys", icon: KeyIcon },
-  { path: "/identity", label: "Identity", icon: IdBadgeIcon },
-  { path: "/trust", label: "Trust & tickets", icon: VerifiedIcon },
-  { path: "/requests", label: "Requests", icon: InboxIcon },
-  { path: "/launch", label: "Launch", icon: RocketIcon },
+  { path: "", label: "Overview" },
+  { path: "/clients", label: "Clients" },
+  { path: "/policy", label: "Policy" },
+  { path: "/keys", label: "Keys" },
+  { path: "/identity", label: "Identity" },
+  { path: "/trust", label: "Trust & tickets" },
+  { path: "/requests", label: "Requests" },
+  { path: "/launch", label: "Launch" },
 ];
 
 /**
