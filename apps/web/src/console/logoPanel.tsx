@@ -54,7 +54,7 @@ export function LogoPanel({ tenant, mayAdminister }: Readonly<LogoPanelProps>) {
   return (
     <Panel
       title="Logo"
-      description="Shown in place of the Signet wordmark on this tenant's sign-in, consent and other end-user pages, and in this console's top bar. The pages are then titled with the tenant's name. PNG, JPEG, WebP or SVG, up to 256 KB."
+      description="Shown in place of the Signet wordmark on this tenant's sign-in, consent and other end-user pages. The pages are then titled with the tenant's name. PNG, JPEG, WebP or SVG, up to 256 KB."
     >
       {branding === undefined ? (
         <Loading />

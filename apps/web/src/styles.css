@@ -93,26 +93,20 @@
   }
 }
 
-.signet-brand-mark-small {
-  block-size: var(--size-control);
-}
-
 .signet-wordmark {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-xl);
 }
 
-.signet-brand-mark-small .signet-wordmark {
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-lg);
-}
-
 /* --- Frames --- */
 
-/* The brand mark and the tenant's name, which is cut off rather than wrapped. */
+/*
+ * The tenant's name, which is cut off rather than wrapped. It is the link home, so
+ * it keeps a control's height - 44px on a touch screen - now that no logo sets it.
+ */
 .signet-topbar-brand {
-  gap: var(--space-3);
+  min-block-size: var(--size-control);
   min-inline-size: 0;
 }
 

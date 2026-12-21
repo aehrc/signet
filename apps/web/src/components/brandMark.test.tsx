@@ -76,17 +76,6 @@ describe("BrandMark", () => {
     }
   });
 
-  it("shrinks to the top bar's height when asked to be small", () => {
-    const markup = renderToStaticMarkup(
-      <BrandingContext value={BRANDING}>
-        <BrandMark small />
-      </BrandingContext>,
-    );
-    expect(markup).toStartWith(
-      '<div class="signet-brand-mark signet-brand-mark-small"',
-    );
-  });
-
   it("shows neither while the branding is still loading", () => {
     // Showing the wordmark and then swapping in a logo would flash Signet's name on
     // a page that is about to carry somebody else's.

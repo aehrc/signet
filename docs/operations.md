@@ -368,11 +368,11 @@ the tenant as `end-user.invited`, `end-user.invitation-cancelled` and
 
 A tenant can upload a logo, which replaces the Signet wordmark on every end-user page
 under its endpoints - sign in, the patient picker, consent, the management page and the
-developer portal - on its invitation page, and in the console's top bar. While a tenant
-has a logo, those end-user pages are titled with the tenant's name and the logo's
-alternative text is that name. Without one, they carry the Signet wordmark and title,
-and the tenant's name is not shown. The console's own sign-in page belongs to no tenant
-and always says Signet.
+developer portal - and on its invitation page. While a tenant has a logo, those
+end-user pages are titled with the tenant's name and the logo's alternative text is
+that name. Without one, they carry the Signet wordmark and title, and the tenant's name
+is not shown. The console's own sign-in page belongs to no tenant and always says
+Signet. The console's top bar names the tenant in text and shows no logo.
 
 An owner or admin uploads it from the console's tenant settings, or with the admin API:
 

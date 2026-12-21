@@ -19,6 +19,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 
 import { AppShell, CentredShell, NavItem } from "./appShell.js";
+import { BrandingContext } from "./brandingContext.js";
 
 /** Renders the console frame at `/t/demo/users`, with two destinations. */
 function renderShell(): string {
@@ -96,6 +97,30 @@ describe("AppShell", () => {
   it("carries no drawer, so there is nothing to open on a phone", () => {
     expect(markup).not.toContain("drawer");
     expect(markup).not.toContain("Open navigation");
+  });
+
+  it("names the tenant in the top bar with text alone, not its logo", () => {
+    // A logo at the top bar's height is too small to read, and beside the tenant's
+    // name it says the same thing twice.
+    const branded = renderToStaticMarkup(
+      <MemoryRouter>
+        <BrandingContext
+          value={{
+            name: "Demo tenant",
+            logoUrl: "/t/demo/logo/light?v=1",
+            darkLogoUrl: null,
+          }}
+        >
+          <AppShell title="Demo tenant" home="/t/demo">
+            <p>content</p>
+          </AppShell>
+        </BrandingContext>
+      </MemoryRouter>,
+    );
+    expect(branded).not.toContain("<img");
+    expect(branded).not.toContain("signet-brand-mark");
+    // Nor the Signet wordmark, for a tenant without a logo.
+    expect(markup).not.toContain("signet-wordmark");
   });
 });
 

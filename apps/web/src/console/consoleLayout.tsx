@@ -33,9 +33,7 @@ import { PasskeyDialog } from "./passkeyDialog.js";
 import { SIGN_IN_ROUTE, tenantRoute } from "./routes.js";
 import { useSession, useSignOut } from "../api/queries.js";
 import { AppShell, CentredShell, NavItem } from "../components/appShell.js";
-import { BrandingContext } from "../components/brandingContext.js";
 import { EmptyState, ErrorAlert, Loading } from "../components/layout.js";
-import { useTenantBranding } from "../endUser/queries.js";
 
 import type { SessionView } from "../api/types.js";
 
@@ -60,9 +58,6 @@ export function ConsoleLayout() {
   const signOut = useSignOut();
   const { tenant } = useParams<{ tenant?: string }>();
   const [passkeysOpen, setPasskeysOpen] = useState(false);
-  // Read before anybody is known to be a member, but provided only once they are:
-  // the top bar of a tenant the caller cannot see stays Signet's.
-  const branding = useTenantBranding(tenant);
 
   if (session.isPending) {
     return (
@@ -109,82 +104,78 @@ export function ConsoleLayout() {
   };
 
   return (
-    <BrandingContext value={branding}>
-      <AppShell
-        title={membership.name ?? tenant}
-        home={tenantRoute(tenant)}
-        topbarEnd={
-          <>
-            {tenants.length > 1 ? (
-              <TenantSwitcher tenant={tenant} tenants={tenants} />
-            ) : null}
-            <AccountMenu
-              label={
-                session.data.user?.email ??
-                session.data.token?.name ??
-                "Account"
-              }
-              signingOut={signOut.isPending}
-              // Absent for a personal access token: it is not a person, holds no
-              // password, and has no passkeys to manage.
-              {...(session.data.user === undefined
-                ? {}
-                : {
-                    onManagePasskeys: () => {
-                      setPasskeysOpen(true);
-                    },
-                  })}
-              onSignOut={() => {
-                signOut.mutate(undefined, {
-                  onSuccess: () => {
-                    globalThis.location.assign(SIGN_IN_ROUTE);
+    <AppShell
+      title={membership.name ?? tenant}
+      home={tenantRoute(tenant)}
+      topbarEnd={
+        <>
+          {tenants.length > 1 ? (
+            <TenantSwitcher tenant={tenant} tenants={tenants} />
+          ) : null}
+          <AccountMenu
+            label={
+              session.data.user?.email ?? session.data.token?.name ?? "Account"
+            }
+            signingOut={signOut.isPending}
+            // Absent for a personal access token: it is not a person, holds no
+            // password, and has no passkeys to manage.
+            {...(session.data.user === undefined
+              ? {}
+              : {
+                  onManagePasskeys: () => {
+                    setPasskeysOpen(true);
                   },
-                });
-              }}
-            />
-            <PasskeyDialog
-              open={passkeysOpen}
-              onClose={() => {
-                setPasskeysOpen(false);
-              }}
-            />
-          </>
-        }
-        navigation={
-          <>
-            <NavItem
-              end
-              to={tenantRoute(tenant)}
-              icon={<ServerIcon className="mere-icon" />}
-            >
-              Endpoints
-            </NavItem>
-            <NavItem
-              to={tenantRoute(tenant, "/users")}
-              icon={<UsersIcon className="mere-icon" />}
-            >
-              Users
-            </NavItem>
-            <NavItem
-              to={tenantRoute(tenant, "/audit")}
-              icon={<ScrollTextIcon className="mere-icon" />}
-            >
-              Audit
-            </NavItem>
-            {/* "Settings" rather than "Tenant settings": a bottom bar label is
+                })}
+            onSignOut={() => {
+              signOut.mutate(undefined, {
+                onSuccess: () => {
+                  globalThis.location.assign(SIGN_IN_ROUTE);
+                },
+              });
+            }}
+          />
+          <PasskeyDialog
+            open={passkeysOpen}
+            onClose={() => {
+              setPasskeysOpen(false);
+            }}
+          />
+        </>
+      }
+      navigation={
+        <>
+          <NavItem
+            end
+            to={tenantRoute(tenant)}
+            icon={<ServerIcon className="mere-icon" />}
+          >
+            Endpoints
+          </NavItem>
+          <NavItem
+            to={tenantRoute(tenant, "/users")}
+            icon={<UsersIcon className="mere-icon" />}
+          >
+            Users
+          </NavItem>
+          <NavItem
+            to={tenantRoute(tenant, "/audit")}
+            icon={<ScrollTextIcon className="mere-icon" />}
+          >
+            Audit
+          </NavItem>
+          {/* "Settings" rather than "Tenant settings": a bottom bar label is
                 one word, or two short ones, or it is cut off. */}
-            <NavItem
-              to={tenantRoute(tenant, "/settings")}
-              icon={<SettingsIcon className="mere-icon" />}
-            >
-              Settings
-            </NavItem>
-          </>
-        }
-      >
-        <Outlet context={context} />
-      </AppShell>
-    </BrandingContext>
+          <NavItem
+            to={tenantRoute(tenant, "/settings")}
+            icon={<SettingsIcon className="mere-icon" />}
+          >
+            Settings
+          </NavItem>
+        </>
+      }
+    >
+      <Outlet context={context} />
+    </AppShell>
   );
 }
 
