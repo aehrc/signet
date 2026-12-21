@@ -46,6 +46,9 @@ import { formatInstant } from "../formatting/values.js";
 import type { ApiTokenView, MemberView } from "../api/types.js";
 import type { Column } from "../components/table.js";
 
+/** The heading of a column of row buttons: named for a screen reader, not shown. */
+const ACTIONS_HEADER = <span className="mere-visually-hidden">Actions</span>;
+
 /** Every role, weakest first, as the selects offer them. */
 const ROLE_OPTIONS: readonly {
   readonly value: string;
@@ -112,14 +115,17 @@ function MembersPanel({
       key: "person",
       header: "Member",
       cell: (member) => (
-        <div>
-          <div className="font-medium">
+        <div className="signet-cell">
+          <span>
             {member.displayName}
             {member.adminUserId === selfId ? (
-              <span className="text-base-content/60 ml-2 text-xs">you</span>
+              <>
+                {" "}
+                <span className="signet-muted">you</span>
+              </>
             ) : null}
-          </div>
-          <div className="text-base-content/60 text-xs">{member.email}</div>
+          </span>
+          <span className="mere-hint">{member.email}</span>
         </div>
       ),
     },
@@ -141,18 +147,16 @@ function MembersPanel({
     {
       key: "lastLogin",
       header: "Last signed in",
-      cell: (member) => (
-        <span className="text-xs">{formatInstant(member.lastLoginAt)}</span>
-      ),
+      cell: (member) => formatInstant(member.lastLoginAt),
     },
     {
       key: "actions",
-      header: "",
+      header: ACTIONS_HEADER,
       cell: (member) =>
         mayAdminister ? (
           <button
             type="button"
-            className="btn btn-ghost btn-xs text-error"
+            className="mere-btn mere-btn-sm"
             disabled={removeMember.isPending}
             onClick={() => {
               if (
@@ -184,6 +188,7 @@ function MembersPanel({
       ) : null}
       {members.data === undefined ? null : (
         <DataTable
+          label="Members"
           columns={columns}
           rows={members.data}
           rowKey={(member) => member.adminUserId}
@@ -196,9 +201,10 @@ function MembersPanel({
         />
       )}
 
+      {mayAdminister ? <hr /> : null}
       {mayAdminister ? (
         <form
-          className="border-base-300 flex flex-col gap-3 border-t pt-4"
+          className="mere-form"
           onSubmit={(event) => {
             event.preventDefault();
             setRole.mutate(
@@ -211,24 +217,22 @@ function MembersPanel({
             );
           }}
         >
-          <div className="grid items-start gap-3 sm:grid-cols-2">
-            <TextField
-              label="Email"
-              type="email"
-              value={email}
-              onChange={setEmail}
-              error={issues["email"]}
-              hint="Must already have a console account on this deployment."
-            />
-            <SelectField
-              label="Role"
-              value={newRole}
-              onChange={setNewRole}
-              options={grantable}
-              error={issues["role"]}
-            />
-          </div>
-          <div>
+          <TextField
+            label="Email"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            error={issues["email"]}
+            hint="Must already have a console account on this deployment."
+          />
+          <SelectField
+            label="Role"
+            value={newRole}
+            onChange={setNewRole}
+            options={grantable}
+            error={issues["role"]}
+          />
+          <div className="mere-row">
             <SubmitButton pending={setRole.isPending}>
               Add or change
             </SubmitButton>
@@ -271,7 +275,7 @@ function TokensPanel({
     {
       key: "name",
       header: "Token",
-      cell: (token) => <span className="font-medium">{token.name}</span>,
+      cell: (token) => token.name,
     },
     {
       key: "role",
@@ -281,16 +285,12 @@ function TokensPanel({
     {
       key: "used",
       header: "Last used",
-      cell: (token) => (
-        <span className="text-xs">{formatInstant(token.lastUsedAt)}</span>
-      ),
+      cell: (token) => formatInstant(token.lastUsedAt),
     },
     {
       key: "expires",
       header: "Expires",
-      cell: (token) => (
-        <span className="text-xs">{formatInstant(token.expiresAt)}</span>
-      ),
+      cell: (token) => formatInstant(token.expiresAt),
     },
     {
       key: "state",
@@ -304,12 +304,12 @@ function TokensPanel({
     },
     {
       key: "actions",
-      header: "",
+      header: ACTIONS_HEADER,
       cell: (token) =>
         mayAdminister && token.revokedAt === null ? (
           <button
             type="button"
-            className="btn btn-ghost btn-xs text-error"
+            className="mere-btn mere-btn-sm"
             disabled={revoke.isPending}
             onClick={() => {
               if (
@@ -345,12 +345,11 @@ function TokensPanel({
       ) : null}
       {tokens.data === undefined ? null : (
         <DataTable
+          label="Personal access tokens"
           columns={columns}
           rows={tokens.data}
           rowKey={(token) => token.id}
-          rowClassName={(token) =>
-            token.revokedAt === null ? undefined : "opacity-60"
-          }
+          inactive={(token) => token.revokedAt !== null}
           empty={
             <EmptyState
               title="No tokens"
@@ -360,9 +359,10 @@ function TokensPanel({
         />
       )}
 
+      {mayAdminister ? <hr /> : null}
       {mayAdminister ? (
         <form
-          className="border-base-300 flex flex-col gap-3 border-t pt-4"
+          className="mere-form"
           onSubmit={(event) => {
             event.preventDefault();
             create.mutate(
@@ -376,23 +376,21 @@ function TokensPanel({
             );
           }}
         >
-          <div className="grid items-start gap-3 sm:grid-cols-2">
-            <TextField
-              label="Name"
-              value={name}
-              onChange={setName}
-              error={issues["name"]}
-              hint="What holds it. The audit trail names the token, not you."
-            />
-            <SelectField
-              label="Role"
-              value={tokenRole}
-              onChange={setTokenRole}
-              options={grantable}
-              error={issues["role"]}
-            />
-          </div>
-          <div>
+          <TextField
+            label="Name"
+            value={name}
+            onChange={setName}
+            error={issues["name"]}
+            hint="What holds it. The audit trail names the token, not you."
+          />
+          <SelectField
+            label="Role"
+            value={tokenRole}
+            onChange={setTokenRole}
+            options={grantable}
+            error={issues["role"]}
+          />
+          <div className="mere-row">
             <SubmitButton pending={create.isPending}>Mint token</SubmitButton>
           </div>
           {create.isError && Object.keys(issues).length === 0 ? (

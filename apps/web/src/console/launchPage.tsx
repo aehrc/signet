@@ -113,7 +113,7 @@ function LaunchSimulator() {
 
         {launchable.length === 0 ? null : (
           <form
-            className="flex flex-col gap-3"
+            className="mere-form"
             onSubmit={(event) => {
               event.preventDefault();
               if (chosen === undefined) {
@@ -134,19 +134,17 @@ function LaunchSimulator() {
                 label: client.name,
               }))}
             />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                label="Patient"
-                value={patient}
-                onChange={setPatient}
-                hint="The FHIR id the app should be opened for."
-              />
-              <TextField
-                label="Encounter"
-                value={encounter}
-                onChange={setEncounter}
-              />
-            </div>
+            <TextField
+              label="Patient"
+              value={patient}
+              onChange={setPatient}
+              hint="The FHIR id the app should be opened for."
+            />
+            <TextField
+              label="Encounter"
+              value={encounter}
+              onChange={setEncounter}
+            />
             <TextField
               label="Intent"
               value={intent}
@@ -158,7 +156,7 @@ function LaunchSimulator() {
               <ErrorAlert message={describeError(launch.error)} />
             ) : null}
 
-            <div>
+            <div className="mere-row">
               <SubmitButton pending={launch.isPending} disabled={!mayLaunch}>
                 Mint a launch
               </SubmitButton>
@@ -174,7 +172,7 @@ function LaunchSimulator() {
           actions={
             launch.data.launchUrl === null ? undefined : (
               <a
-                className="btn btn-primary btn-sm"
+                className="mere-btn mere-btn-primary"
                 href={launch.data.launchUrl}
                 target="_blank"
                 rel="noreferrer"

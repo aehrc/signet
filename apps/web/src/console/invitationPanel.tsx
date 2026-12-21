@@ -122,19 +122,17 @@ export function InvitationPanel({
             </InfoAlert>
           ) : null}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="mere-row">
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="mere-btn"
               disabled={refusal !== undefined || create.isPending}
+              aria-busy={create.isPending ? true : undefined}
               onClick={() => {
                 cancel.reset();
                 create.mutate(undefined, { onSuccess: setIssued });
               }}
             >
-              {create.isPending ? (
-                <span className="loading loading-spinner loading-xs" />
-              ) : null}
               {outstanding === null
                 ? "Invite by email"
                 : "Send a new invitation"}
@@ -142,8 +140,9 @@ export function InvitationPanel({
             {outstanding === null ? null : (
               <button
                 type="button"
-                className="btn btn-outline btn-error btn-sm"
+                className="mere-btn"
                 disabled={cancel.isPending}
+                aria-busy={cancel.isPending ? true : undefined}
                 onClick={() => {
                   create.reset();
                   cancel.mutate();

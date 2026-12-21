@@ -34,7 +34,7 @@ import { resolveStackUrls } from "./src/stackUrls.js";
  * **Running it three times inside a minute will fail, and that is the product
  * working.** End-user sign-ins are limited per address, and the compose stack sets
  * the limit to thirty a minute with `SIGNET_SIGN_IN_RATE_LIMIT`. One run of this
- * suite spends eleven, and the whole suite comes from one address. A third run
+ * suite spends twelve, and the whole suite comes from one address. A third run
  * started before the window rolls over is refused with "Too many requests", which
  * surfaces as a sign-in page that will not proceed. Wait a minute between runs, or
  * run a single spec. The budget is written down in `tests/grants.spec.ts`; anything
@@ -79,7 +79,9 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
       // The responsive spec belongs to `mobile` alone. Without this it would run
-      // here too, at a desktop viewport, where its assertions say nothing.
+      // here too, at a desktop viewport, where its assertions say nothing. The
+      // accessibility spec runs here and only here: one viewport is enough for
+      // axe's rules, and a second would spend another end-user sign-in.
       testIgnore: /responsive\.spec\.ts/,
     },
     {

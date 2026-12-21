@@ -107,19 +107,17 @@ function VouchingPanel({
       title="Vouching"
       description="This client registered itself with a software statement signed by the endpoint's trust anchor, rather than being created here."
     >
-      <div className="mb-3">
+      <p>
         <StatusBadge tone={state.expired ? "error" : "success"}>
           {state.expired ? "expired" : "active"}
         </StatusBadge>
-      </div>
+      </p>
       <DetailList>
         <DetailRow label="Vouched by">
-          <code className="font-mono text-xs break-all">{vouching.issuer}</code>
+          <code>{vouching.issuer}</code>
         </DetailRow>
         <DetailRow label="Statement identifier">
-          <code className="font-mono text-xs break-all">
-            {vouching.statementId}
-          </code>
+          <code>{vouching.statementId}</code>
         </DetailRow>
         <DetailRow label="Registered">{formatInstant(registeredAt)}</DetailRow>
         <DetailRow label="Vouching expires">
@@ -181,9 +179,7 @@ export function ClientDetailPage() {
     <>
       <PageHeader
         title={current.name}
-        description={
-          <code className="font-mono text-xs">{current.clientId}</code>
-        }
+        description={<code>{current.clientId}</code>}
         actions={
           <StatusBadge tone={toneForStatus(current.status)}>
             {current.status}
@@ -192,9 +188,7 @@ export function ClientDetailPage() {
       />
 
       {rotate.data?.secret === undefined ? null : (
-        <div className="mb-6">
-          <ShownOnce title="New client secret" value={rotate.data.secret} />
-        </div>
+        <ShownOnce title="New client secret" value={rotate.data.secret} />
       )}
 
       <VouchingPanel
@@ -215,7 +209,7 @@ export function ClientDetailPage() {
           </DetailRow>
           {current.jwksUri === null ? null : (
             <DetailRow label="JWKS URI">
-              <code className="font-mono text-xs">{current.jwksUri}</code>
+              <code>{current.jwksUri}</code>
             </DetailRow>
           )}
           <DetailRow label="Grants">
@@ -225,9 +219,7 @@ export function ClientDetailPage() {
               there and is not shown. */}
           {endpoint.kind === "smart" ? (
             <DetailRow label="Launch URI">
-              {current.launchUri ?? (
-                <span className="text-base-content/50">none</span>
-              )}
+              {current.launchUri ?? <span className="signet-muted">none</span>}
             </DetailRow>
           ) : null}
           <DetailRow label="Registered">
@@ -321,11 +313,12 @@ export function ClientDetailPage() {
           {rotate.isError ? (
             <ErrorAlert message={describeError(rotate.error)} />
           ) : null}
-          <div>
+          <div className="mere-row">
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="mere-btn"
               disabled={rotate.isPending}
+              aria-busy={rotate.isPending ? true : undefined}
               onClick={() => {
                 rotate.mutate();
               }}
@@ -344,11 +337,12 @@ export function ClientDetailPage() {
           {destroy.isError ? (
             <ErrorAlert message={describeError(destroy.error)} />
           ) : null}
-          <div>
+          <div className="mere-row">
             <button
               type="button"
-              className="btn btn-error btn-outline btn-sm"
+              className="mere-btn mere-btn-danger"
               disabled={destroy.isPending}
+              aria-busy={destroy.isPending ? true : undefined}
               onClick={() => {
                 // A native confirm rather than a modal: this is destructive and
                 // rare, and the browser's own dialogue cannot be dismissed by a

@@ -11,6 +11,7 @@
     "report": "playwright show-report"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@hono/node-server": "^2.1.8",
     "@playwright/test": "^1.62.1",
     "jose": "^6.2.8"

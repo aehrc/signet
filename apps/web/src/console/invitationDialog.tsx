@@ -20,11 +20,11 @@
  * Author: John Grimes
  */
 
-import { XIcon } from "@primer/octicons-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { invitationMailto } from "./invitationMailto.js";
 import { describeError } from "../api/errors.js";
+import { Dialog } from "../components/dialog.js";
 import { TextField } from "../components/fields.js";
 import { ErrorAlert, InfoAlert } from "../components/layout.js";
 import { formatInstant } from "../formatting/values.js";
@@ -55,7 +55,6 @@ export function InvitationDialog({
   onClose,
   recipient,
 }: Readonly<InvitationDialogProps>) {
-  const headingId = useId();
   const [email, setEmail] = useState(recipient ?? "");
   const [copy, setCopy] = useState<CopyState>({ kind: "idle" });
 
@@ -71,87 +70,60 @@ export function InvitationDialog({
   };
 
   return (
-    <div
-      className="modal modal-open"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={headingId}
-    >
-      <div className="modal-box max-w-2xl max-sm:p-4 max-sm:[&_.btn]:min-h-11 max-sm:[&_.btn]:min-w-11">
-        <div className="mb-1 flex items-start justify-between gap-4">
-          <h2 id={headingId} className="text-lg font-semibold">
-            Invitation for {username}
-          </h2>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <XIcon />
-          </button>
-        </div>
-        <p className="text-base-content/70 mb-4 text-sm max-sm:text-base">
-          Send this link to the person who will use the account. It lets them
-          choose a password once, and stops working on{" "}
-          {formatInstant(invitation.expiresAt)}. It is shown only now: Signet
-          keeps a hash of it, so a lost link is replaced, not recovered.
-        </p>
+    <Dialog title={`Invitation for ${username}`} onClose={onClose}>
+      <p>
+        Send this link to the person who will use the account. It lets them
+        choose a password once, and stops working on{" "}
+        {formatInstant(invitation.expiresAt)}. It is shown only now: Signet
+        keeps a hash of it, so a lost link is replaced, not recovered.
+      </p>
+      <code className="signet-chip">{invitation.url}</code>
 
-        <div className="flex flex-col gap-4">
-          <code className="bg-base-200 rounded-field px-2 py-1 font-mono text-xs break-all">
-            {invitation.url}
-          </code>
+      <TextField
+        label="Email address"
+        type="email"
+        value={email}
+        onChange={setEmail}
+        autoComplete="off"
+        hint="Fills in the recipient of the message. It is not sent to Signet or stored."
+      />
 
-          <TextField
-            label="Email address"
-            type="email"
-            value={email}
-            onChange={setEmail}
-            autoComplete="off"
-            hint="Fills in the recipient of the message. It is not sent to Signet or stored."
-          />
-
-          <div className="flex flex-wrap gap-2">
-            <a
-              className="btn btn-primary btn-sm"
-              href={invitationMailto({
-                to: email,
-                tenantName,
-                username,
-                url: invitation.url,
-                expiresAt: invitation.expiresAt,
-              })}
-            >
-              Open in mail client
-            </a>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => {
-                void copyLink();
-              }}
-            >
-              Copy link
-            </button>
-          </div>
-          <p className="text-base-content/70 text-sm max-sm:text-base">
-            If no message opens, this computer has no mail client set up. Copy
-            the link and send it another way.
-          </p>
-
-          {copy.kind === "copied" ? (
-            <InfoAlert>Link copied to the clipboard.</InfoAlert>
-          ) : null}
-          {copy.kind === "failed" ? (
-            <ErrorAlert message={`The link could not be copied: ${copy.cause}`}>
-              <p className="text-sm max-sm:text-base">
-                Select it above and copy it by hand.
-              </p>
-            </ErrorAlert>
-          ) : null}
-        </div>
+      <div className="mere-row">
+        <a
+          className="mere-btn mere-btn-primary"
+          href={invitationMailto({
+            to: email,
+            tenantName,
+            username,
+            url: invitation.url,
+            expiresAt: invitation.expiresAt,
+          })}
+        >
+          Open in mail client
+        </a>
+        <button
+          type="button"
+          className="mere-btn"
+          onClick={() => {
+            void copyLink();
+          }}
+        >
+          Copy link
+        </button>
       </div>
-    </div>
+      <p>
+        If no message opens, this computer has no mail client set up. Copy the
+        link and send it another way.
+      </p>
+
+      {copy.kind === "copied" ? (
+        <InfoAlert>Link copied to the clipboard.</InfoAlert>
+      ) : null}
+      {copy.kind === "failed" ? (
+        <ErrorAlert message={`The link could not be copied: ${copy.cause}`}>
+          <p>Select it above and copy it by hand.</p>
+        </ErrorAlert>
+      ) : null}
+    </Dialog>
   );
 }

@@ -156,7 +156,7 @@ export function TrustPage() {
   const ticketRule = ticketIssuer.data ?? null;
 
   return (
-    <div>
+    <>
       <PageHeader
         title={isSmart ? "Trust and tickets" : "Trust"}
         description={
@@ -165,7 +165,7 @@ export function TrustPage() {
             : "Who may vouch for a client registering itself on this endpoint."
         }
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             <StatusBadge tone={current === null ? "neutral" : "success"}>
               {current === null
                 ? "registration refused"
@@ -176,7 +176,7 @@ export function TrustPage() {
                 {ticketRule === null ? "exchange refused" : "exchange enabled"}
               </StatusBadge>
             ) : null}
-          </div>
+          </>
         }
       />
 
@@ -191,7 +191,7 @@ export function TrustPage() {
       {isSmart ? (
         <TicketIssuerSection current={ticketRule} mayEdit={mayEdit} />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -241,7 +241,7 @@ function AnchorSection({
         )}
 
         <form
-          className="mt-3 flex flex-col gap-3"
+          className="mere-form"
           onSubmit={(event) => {
             event.preventDefault();
             act.mutate({ kind: "save", anchor: requestBody(values) });
@@ -359,7 +359,7 @@ function TicketIssuerSection({
         )}
 
         <form
-          className="mt-3 flex flex-col gap-3"
+          className="mere-form"
           onSubmit={(event) => {
             event.preventDefault();
             act.mutate({ kind: "save", rule: ticketRequestBody(values) });
@@ -461,12 +461,12 @@ function RuleActions({
     return null;
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="mere-row">
       <SubmitButton pending={pending}>Save</SubmitButton>
       {removable ? (
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className="mere-btn mere-btn-quiet"
           disabled={pending}
           onClick={onRemove}
         >
@@ -538,34 +538,31 @@ function KeysPanel({
   }
   return (
     <Panel title={title} description={description}>
-      <div className="flex flex-col gap-3">
-        <CopyableValue label={address.label} value={address.value} />
-        <p className="text-base-content/60 text-xs max-sm:text-base">
-          Rule last changed {formatInstant(address.updatedAt)}.
-        </p>
-        <div>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            disabled={check.isPending}
-            onClick={() => {
-              check.mutate();
-            }}
-          >
-            {check.isPending ? "Fetching keys…" : "Fetch the published keys"}
-          </button>
-        </div>
-        {/*
+      <CopyableValue label={address.label} value={address.value} />
+      <p className="signet-muted">
+        Rule last changed {formatInstant(address.updatedAt)}.
+      </p>
+      <div className="mere-row">
+        <button
+          type="button"
+          className="mere-btn"
+          disabled={check.isPending}
+          aria-busy={check.isPending ? true : undefined}
+          onClick={() => {
+            check.mutate();
+          }}
+        >
+          {check.isPending ? "Fetching keys…" : "Fetch the published keys"}
+        </button>
+      </div>
+      {/*
           A refusal here is an error rather than a note: an issuer that cannot be
           reached refuses everything it was configured for, so nothing will work
           until it is fixed.
         */}
-        <CheckOutcome result={check.data} error={check.error}>
-          {check.data?.ok === true ? (
-            <PublishedKeys result={check.data} />
-          ) : null}
-        </CheckOutcome>
-      </div>
+      <CheckOutcome result={check.data} error={check.error}>
+        {check.data?.ok === true ? <PublishedKeys result={check.data} /> : null}
+      </CheckOutcome>
     </Panel>
   );
 }
@@ -577,16 +574,16 @@ function PublishedKeys({
   readonly result: Extract<TrustAnchorCheckView, { ok: true }>;
 }>) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mere-stack">
       <InfoAlert>
         The issuer answered at {formatInstant(result.fetchedAt)} with{" "}
         {result.keyIds.length} key
         {result.keyIds.length === 1 ? "" : "s"}.
       </InfoAlert>
-      <ul className="text-base-content/70 flex flex-col gap-1 text-xs">
+      <ul className="signet-key-list">
         {result.keyIds.map((kid) => (
-          <li key={kid} className="font-mono break-all">
-            {kid}
+          <li key={kid}>
+            <code className="signet-chip">{kid}</code>
           </li>
         ))}
       </ul>

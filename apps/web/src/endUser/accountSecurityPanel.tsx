@@ -73,16 +73,14 @@ export function AccountSecurity({
   }
 
   return (
-    <section aria-labelledby="account-security" className="mt-8">
-      <h2
-        id="account-security"
-        className="text-xl font-semibold tracking-tight"
-      >
-        Account security
-      </h2>
-      <p className="text-base-content/70 mt-1 mb-4 text-sm break-words max-sm:text-base">
-        {credentialReach(account.data.tenant.name)}
-      </p>
+    <section aria-labelledby="account-security" className="mere-stack">
+      <hr />
+      <div className="signet-heading">
+        <h2 id="account-security">Account security</h2>
+        <p className="signet-lede">
+          {credentialReach(account.data.tenant.name)}
+        </p>
+      </div>
 
       <Panel
         title="Passkeys"
@@ -141,7 +139,7 @@ function ChangePasswordForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="mere-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!choice.submit()) {
@@ -164,7 +162,7 @@ function ChangePasswordForm({
       }}
     >
       {withPasskey ? (
-        <p className="text-base-content/70 text-sm max-sm:text-base">
+        <p>
           Your browser will ask you to confirm it is you with one of your
           passkeys, in place of your current password.
         </p>
@@ -200,14 +198,14 @@ function ChangePasswordForm({
         </InfoAlert>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="mere-row">
         <SubmitButton pending={change.isPending}>
           {withPasskey ? "Change password with a passkey" : "Change password"}
         </SubmitButton>
         {hasPasskeys ? (
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
+            className="mere-btn mere-btn-quiet"
             disabled={change.isPending}
             onClick={() => {
               change.reset();

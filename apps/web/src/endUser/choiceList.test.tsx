@@ -4,15 +4,13 @@
  */
 
 /**
- * The choice list's mobile sizing, asserted from its server-rendered markup.
+ * The choice list, asserted from its server-rendered markup.
  *
  * This list is how a person picks a persona to continue as, or the record an
  * authorization is about, so its entries are the controls a phone user taps to
- * get through the flow. daisyUI's menu entry is 33px tall, which is under the
- * 44px a thumb needs, and its label is 14px.
- *
- * Static markup can hold that an entry asks for 44px; `e2e/tests/responsive.spec.ts`
- * measures that the browser gives it.
+ * get through the flow. Each is a full-width button sized from Mere's control
+ * token, which is 44px with touch; static markup can hold the structure, and
+ * `e2e/tests/responsive.spec.ts` measures what the browser makes of it.
  *
  * Author: John Grimes
  */
@@ -30,31 +28,48 @@ const CHOICES = [
     label: "persona-target",
     detail: "1786875371183-463673-a-very-long-unbroken-identifier",
   },
+  { value: "patient-3", label: "pat-3" },
 ] as const;
 
 describe("ChoiceList", () => {
   const markup = renderToStaticMarkup(
-    <ChoiceList
-      choices={CHOICES}
-      disabled={false}
-      onChoose={() => undefined}
-    />,
+    <ChoiceList choices={CHOICES} disabled={false} onChoose={() => undefined}>
+      <p>Or continue as</p>
+    </ChoiceList>,
   );
 
-  it("offers a 44px tall target on each entry below sm", () => {
-    expect(markup).toContain("max-sm:min-h-11");
+  it("offers each choice as a full-width button in a list", () => {
+    // A list item per choice, each holding one button, so a screen reader
+    // announces how many there are to choose between.
+    expect(markup).toContain('<ul class="signet-list">');
+    expect(
+      markup.match(
+        /<li><button type="button" class="signet-pressable signet-choice"/g,
+      ),
+    ).toHaveLength(CHOICES.length);
   });
 
-  it("reads its labels at 16px below sm", () => {
-    expect(markup).toContain("max-sm:text-base");
+  it("shows the detail beside the label as code that may wrap", () => {
+    expect(markup).toContain(
+      '<code class="signet-choice-detail">Patient/pat-9</code>',
+    );
+    // A choice with no detail has nothing beside its label.
+    expect(markup).toContain(">pat-3</button>");
   });
 
-  it("lets a long detail wrap rather than widen the card", () => {
-    // An identifier is one word with nothing to break at, so it needs both a
-    // break opportunity and a shrinkable box to reach it. `break-words` rather
-    // than `break-all`, so a short identifier is not split mid-word.
-    expect(markup).toContain("break-words");
-    expect(markup).toContain("min-w-0");
+  it("puts what explains the list before it", () => {
+    expect(markup.indexOf("Or continue as")).toBeLessThan(
+      markup.indexOf("signet-list"),
+    );
+  });
+
+  it("disables every choice while one is being acted on", () => {
+    const pending = renderToStaticMarkup(
+      <ChoiceList choices={CHOICES} disabled onChoose={() => undefined} />,
+    );
+    expect(pending.match(/<button [^>]*disabled=""/g)).toHaveLength(
+      CHOICES.length,
+    );
   });
 
   it("renders nothing when there is nothing to choose between", () => {

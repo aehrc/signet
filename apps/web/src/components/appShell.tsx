@@ -7,117 +7,117 @@
  * The frame shared by the console, the end-user auth pages and the developer
  * portal, so all three surfaces stay visually identical.
  *
- * Every colour comes from a daisyUI semantic token rather than a literal palette
- * value, which is what lets the whole product re-theme from one word in
- * `styles.css`.
+ * Two frames, not one. {@link AppShell} is Mere's app shell and is what an
+ * operator works inside; {@link CentredShell} is a single panel on an empty page,
+ * for the moments where there is exactly one thing to do - signing in, choosing a
+ * tenant, consenting. Giving those a side navigation would offer navigation that
+ * either does not work yet or is not the point. Mere has no layout for the
+ * second, so it is composed from a panel and the brand mark.
  *
- * Two frames, not one. {@link AppShell} has a navigation drawer and is what an
- * operator works inside; {@link CentredShell} is a single card on an empty page, for
- * the moments where there is exactly one thing to do - signing in, choosing a
- * tenant, consenting. Giving those a sidebar would offer navigation that either does
- * not work yet or is not the point.
- *
- * The `max-sm:` classes are the mobile half of the frame. Below `sm` a control
- * has to be big enough to hit with a thumb (44px) and text has to be big enough
- * that a browser does not zoom to read it (16px); above it, the desktop's denser
- * rendering is what was approved and is left alone. Sizing the drawer's entries
- * through a descendant selector rather than at each call site is deliberate: the
- * entries are a caller's children, and a rule per page is a rule somebody
- * forgets.
+ * The console has four destinations, which is within the two to five Mere allows
+ * a bottom bar: below 48rem the side navigation moves to the foot of the screen,
+ * where a thumb reaches it, and there is no drawer to open. Sizing for touch comes
+ * from Mere's density tokens, which follow the pointer, so nothing here is sized
+ * for a phone by hand.
  *
  * Author: John Grimes
  */
 
-import { ThreeBarsIcon } from "@primer/octicons-react";
-import { useRef } from "react";
+import { useId } from "react";
+import { Link, NavLink } from "react-router";
 
 import { BrandMark } from "./brandMark.js";
 
 import type { ReactNode } from "react";
 
 interface AppShellProps {
-  /** Shown in the navbar; the sidebar carries the brand mark. */
+  /** Shown in the top bar beside the brand mark: the tenant's name. */
   readonly title: string;
-  /** Navigation entries rendered in the sidebar. */
+  /** Where the brand and title link to. Omit for a frame with no home. */
+  readonly home?: string;
+  /** {@link NavItem}s, laid out as a side navigation or a bottom bar. */
   readonly navigation?: ReactNode;
-  /** Rendered at the trailing edge of the navbar: tenant switcher, sign-out. */
-  readonly navbarEnd?: ReactNode;
+  /** Rendered at the end of the top bar: tenant switcher, account menu. */
+  readonly topbarEnd?: ReactNode;
   readonly children: ReactNode;
 }
 
-/** The console's frame: a persistent sidebar and a scrolling main area. */
+/**
+ * The console's frame: a top bar, the destinations and the main region.
+ *
+ * @returns The Mere app shell around the page.
+ */
 export function AppShell({
   title,
+  home,
   navigation,
-  navbarEnd,
+  topbarEnd,
   children,
 }: Readonly<AppShellProps>) {
-  const toggle = useRef<HTMLInputElement>(null);
+  const brand = (
+    <>
+      <BrandMark small />
+      <span className="signet-topbar-title">{title}</span>
+    </>
+  );
 
   return (
-    <div className="drawer lg:drawer-open">
-      <input
-        ref={toggle}
-        id="signet-drawer"
-        type="checkbox"
-        className="drawer-toggle"
-      />
-
-      <div className="drawer-content flex min-h-screen min-w-0 flex-col">
-        <header className="navbar bg-base-100 border-base-300 border-b">
-          <div className="flex-none lg:hidden">
-            <label
-              htmlFor="signet-drawer"
-              className="btn btn-square btn-ghost max-sm:min-h-11 max-sm:min-w-11"
-              aria-label="Open navigation"
-            >
-              <ThreeBarsIcon />
-            </label>
-          </div>
-          <div className="min-w-0 flex-1 truncate px-2">
-            <span className="text-lg font-semibold tracking-tight">
-              {title}
-            </span>
-          </div>
-          {navbarEnd === undefined ? null : (
-            <div className="flex-none gap-2 px-2">{navbarEnd}</div>
-          )}
-        </header>
-
-        <main className="bg-base-200 flex-1 p-4 sm:p-6">{children}</main>
-      </div>
-
-      <div className="drawer-side">
-        <label
-          htmlFor="signet-drawer"
-          aria-label="Close navigation"
-          className="drawer-overlay"
-        />
-        <nav className="bg-base-100 border-base-300 min-h-full w-64 border-r p-4">
-          <BrandMark className="mb-4 px-2" />
-          <ul
-            className="menu w-full max-sm:[&_a]:min-h-11 max-sm:[&_a]:text-base"
-            // Below `lg` the drawer is an overlay laid over the page it
-            // navigates to, and a checkbox does not uncheck itself: without
-            // this, choosing an entry leaves the reader on the new page with
-            // the drawer still covering it. Caught on the way down to the
-            // anchor rather than bound to each entry, because the entries are a
-            // caller's children - and the capture phase means the anchor stays
-            // the interactive element, so a keyboard activation closes it too.
-            // At `lg` the checkbox governs nothing, so this is a no-op there,
-            // and it also leaves the toggle unchecked when a narrow window is
-            // widened past the breakpoint and then narrowed again.
-            onClickCapture={() => {
-              if (toggle.current !== null) {
-                toggle.current.checked = false;
-              }
-            }}
-          >
-            {navigation}
-          </ul>
-        </nav>
+    <div className="mere-shell">
+      <header className="mere-topbar">
+        {home === undefined ? (
+          <span className="mere-topbar-brand signet-topbar-brand">{brand}</span>
+        ) : (
+          <Link className="mere-topbar-brand signet-topbar-brand" to={home}>
+            {brand}
+          </Link>
+        )}
+        {topbarEnd === undefined ? null : (
+          <div className="mere-topbar-end">{topbarEnd}</div>
+        )}
+      </header>
+      <div className="mere-shell-body">
+        {navigation === undefined ? null : (
+          <nav className="mere-sidenav mere-sidenav-bottom" aria-label="Main">
+            <ul className="mere-sidenav-list">{navigation}</ul>
+          </nav>
+        )}
+        <main className="mere-main">{children}</main>
       </div>
     </div>
+  );
+}
+
+interface NavItemProps {
+  readonly to: string;
+  /** Match the route exactly, for a destination every other route sits under. */
+  readonly end?: boolean;
+  /** A Lucide icon, shown before the label and above it on a phone. */
+  readonly icon: ReactNode;
+  /** One word, or two short ones: a longer label is cut off in the bottom bar. */
+  readonly children: ReactNode;
+}
+
+/**
+ * One destination of the {@link AppShell}'s navigation.
+ *
+ * `NavLink` sets `aria-current="page"` on the destination the reader is on, which
+ * is the attribute Mere styles, so the visual and the accessible state agree.
+ *
+ * @returns A list item holding the link.
+ */
+export function NavItem({
+  to,
+  end = false,
+  icon,
+  children,
+}: Readonly<NavItemProps>) {
+  return (
+    <li>
+      <NavLink className="mere-sidenav-link" to={to} end={end}>
+        {icon}
+        {children}
+      </NavLink>
+    </li>
   );
 }
 
@@ -128,30 +128,32 @@ interface CentredShellProps {
   readonly children: ReactNode;
 }
 
-/** A single card on an empty page, for a surface with one thing to do. */
+/**
+ * A single panel on an empty page, for a surface with one thing to do.
+ *
+ * @returns The brand mark above a panel holding the task.
+ */
 export function CentredShell({
   title,
   subtitle,
   children,
 }: Readonly<CentredShellProps>) {
+  const titleId = useId();
+
   return (
-    <div className="bg-base-200 flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md">
-        <BrandMark className="mb-6 justify-center" />
-        <div className="card bg-base-100 border-base-300 border shadow-sm">
-          <div className="card-body max-sm:p-4 max-sm:[--card-fs:1rem] gap-4 max-sm:[&_.btn]:min-h-11 max-sm:[&_.btn]:text-base">
-            <div>
-              <h1 className="card-title text-lg">{title}</h1>
-              {subtitle === undefined ? null : (
-                <p className="text-base-content/70 mt-1 text-sm max-sm:text-base">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-            {children}
+    <main className="signet-centred">
+      <BrandMark />
+      <section className="mere-panel" aria-labelledby={titleId}>
+        <div className="mere-panel-body">
+          <div className="signet-heading">
+            <h1 id={titleId}>{title}</h1>
+            {subtitle === undefined ? null : (
+              <p className="signet-lede">{subtitle}</p>
+            )}
           </div>
+          {children}
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

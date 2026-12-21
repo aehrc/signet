@@ -32,6 +32,8 @@ import { SubmitButton, TextField } from "../components/fields.js";
 import {
   CheckOutcome,
   CopyableValue,
+  DetailList,
+  DetailRow,
   EmptyState,
   ErrorAlert,
   InfoAlert,
@@ -73,7 +75,7 @@ export function FederationPage() {
   }
 
   return (
-    <div>
+    <>
       <PageHeader
         title="Identity provider"
         description="Sign end users in through an external OpenID Connect provider, and map its claims onto the identity a policy can use."
@@ -96,7 +98,7 @@ export function FederationPage() {
         description="The issuer is compared exactly against the provider's discovery document, so a trailing slash matters."
       >
         <form
-          className="flex flex-col gap-3"
+          className="mere-form"
           onSubmit={(event) => {
             event.preventDefault();
             act.mutate({
@@ -158,12 +160,12 @@ export function FederationPage() {
           />
 
           {mayEdit ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="mere-row">
               <SubmitButton pending={act.isPending}>Save</SubmitButton>
               {current === null ? null : (
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="mere-btn mere-btn-quiet"
                   onClick={() => {
                     act.mutate({ kind: "remove" });
                     setForm(undefined);
@@ -192,7 +194,9 @@ export function FederationPage() {
         title="Claim mapping"
         description="Which of the provider's claims become the identity Signet issues tokens about. A claim not named here is not copied - an upstream provider can put anything in a token, and only what you name reaches a policy."
       >
-        <div className="flex flex-col gap-3">
+        {/* Not a form of its own: these fields are saved by the provider form
+            above, so this only shares its single-column layout. */}
+        <div className="mere-form">
           {endpoint.kind === "smart" ? (
             <TextField
               label="FHIR user claim"
@@ -236,9 +240,7 @@ export function FederationPage() {
             disabled={!mayEdit}
           />
           {mayEdit ? (
-            <p className="text-base-content/60 text-xs max-sm:text-base">
-              Saved with the provider above.
-            </p>
+            <p className="signet-muted">Saved with the provider above.</p>
           ) : null}
         </div>
       </Panel>
@@ -253,20 +255,21 @@ export function FederationPage() {
             description="Save a provider to see the redirect URI to register with it."
           />
         ) : (
-          <div className="flex flex-col gap-3">
+          <>
             <CopyableValue label="Redirect URI" value={current.redirectUri} />
-            <p className="text-base-content/60 text-xs max-sm:text-base">
+            <p className="signet-muted">
               Last checked{" "}
               {current.discoveryCachedAt === null
                 ? "never"
                 : formatInstant(current.discoveryCachedAt)}
               .
             </p>
-            <div>
+            <div className="mere-row">
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className="mere-btn"
                 disabled={check.isPending}
+                aria-busy={check.isPending ? true : undefined}
                 onClick={() => {
                   check.mutate();
                 }}
@@ -275,10 +278,10 @@ export function FederationPage() {
               </button>
             </div>
             <CheckResult result={check.data} error={check.error} />
-          </div>
+          </>
         )}
       </Panel>
-    </div>
+    </>
   );
 }
 
@@ -307,30 +310,33 @@ function Metadata({
   >;
 }>) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mere-stack">
       <InfoAlert>
         The provider answered, and its issuer matches what is configured.
       </InfoAlert>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-        <dt className="text-base-content/60">Authorization</dt>
-        <dd className="font-mono break-all">
-          {result.metadata.authorizationEndpoint}
-        </dd>
-        <dt className="text-base-content/60">Token</dt>
-        <dd className="font-mono break-all">{result.metadata.tokenEndpoint}</dd>
-        <dt className="text-base-content/60">JWKS</dt>
-        <dd className="font-mono break-all">{result.metadata.jwksUri}</dd>
-        <dt className="text-base-content/60">Userinfo</dt>
-        <dd className="font-mono break-all">
-          {result.metadata.userinfoEndpoint ?? "not published"}
-        </dd>
-        <dt className="text-base-content/60">PKCE</dt>
-        <dd>
+      <DetailList>
+        <DetailRow label="Authorization">
+          <code>{result.metadata.authorizationEndpoint}</code>
+        </DetailRow>
+        <DetailRow label="Token">
+          <code>{result.metadata.tokenEndpoint}</code>
+        </DetailRow>
+        <DetailRow label="JWKS">
+          <code>{result.metadata.jwksUri}</code>
+        </DetailRow>
+        <DetailRow label="Userinfo">
+          {result.metadata.userinfoEndpoint === undefined ? (
+            "not published"
+          ) : (
+            <code>{result.metadata.userinfoEndpoint}</code>
+          )}
+        </DetailRow>
+        <DetailRow label="PKCE">
           {result.supportsPkce
             ? "S256 supported"
             : "not advertised - Signet still sends a challenge, but this provider says it will ignore it"}
-        </dd>
-      </dl>
+        </DetailRow>
+      </DetailList>
     </div>
   );
 }

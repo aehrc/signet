@@ -18,12 +18,22 @@
  * to scroll inside itself, and an assertion that walked every element's
  * bounding box would report those as failures by design.
  *
+ * The `mobile` project emulates a touch screen, so Mere applies its touch density
+ * here: controls take `--size-control` (44px) and small controls
+ * `--size-control-sm` (36px), and body text is 16px. The floors below are Mere's
+ * own finishing rule for touch, measured rather than assumed.
+ *
  * Author: John Grimes
  */
 
 import { expect, test } from "@playwright/test";
 
-import { openPasskeyDialog } from "../support/console.js";
+import {
+  CONSOLE_PAGES,
+  ENDPOINT,
+  openPasskeyDialog,
+  stubPasskeys,
+} from "../support/console.js";
 import {
   choosePatient,
   completedTokenResponse,
@@ -44,26 +54,49 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * The smallest tap target a touch surface may offer, in CSS pixels.
  *
- * 44x44 is the WCAG 2.2 AAA target size and Apple's Human Interface Guidelines
- * minimum, and is the figure FR-003 fixed.
+ * 44x44 is the WCAG 2.2 AAA target size, Apple's Human Interface Guidelines
+ * minimum, and Mere's `--size-control` under touch.
  */
 const MINIMUM_TAP_TARGET = 44;
 
 /**
- * The smallest text a control may render below the small breakpoint, in CSS pixels.
+ * The smallest tap target for one of Mere's small variants, in CSS pixels.
+ *
+ * Mere's finishing rule for touch is "every control is at least 44px high, or
+ * 36px for a small variant", and adopting it rather than holding everything at
+ * 44px was a deliberate decision: the small variant exists for table rows, tight
+ * toolbars and icon buttons, where a 44px control would push a row's other cells
+ * off the screen. 36px is `--size-control-sm` under touch, comfortably above WCAG
+ * 2.2's AA target size of 24px.
+ *
+ * Two kinds of element take it, and nothing else does: a control carrying
+ * `mere-btn-sm`, and a `label.mere-check`, which Mere sizes as a small control
+ * because it is the target of the 20px checkbox or radio it wraps. See
+ * {@link SMALL_TARGETS}.
+ */
+const MINIMUM_SMALL_TAP_TARGET = 36;
+
+/** The elements held to {@link MINIMUM_SMALL_TAP_TARGET} rather than 44px. */
+const SMALL_TARGETS = ".mere-btn-sm, label.mere-check";
+
+/**
+ * The smallest text a control or running prose may render on a phone, in CSS
+ * pixels.
  *
  * 16 is not a readability figure, it is a browser threshold: mobile Safari and
  * Chrome for Android zoom the page when they focus a field whose text is smaller
- * than this, and neither zooms back out when the field is left. FR-004 fixed it.
+ * than this, and neither zooms back out when the field is left. FR-004 fixed it,
+ * and Mere's touch density sets body text and inputs to it.
  *
- * What the floor covers, and what it deliberately does not, is written down in
- * `apps/web/src/components/layout.tsx`. The short of it: text the reader enters,
- * the inherited body size, and running prose. Not the annotation layer - card
- * field labels, badges, timestamps, monospace identifiers and code - which the
- * approved wireframes size at 0.7rem and 0.85rem. The first is measured by
+ * What the floor covers, and what it deliberately does not, follows Mere's type
+ * scale. It covers text the reader enters and running prose - descriptions,
+ * empty states, alerts - which Mere sets at body size. It does not cover the
+ * annotation layer: hints beside a control (`mere-hint`), field errors
+ * (`mere-error`), badges (`mere-badge`) and code or monospace values, which Mere
+ * sets a step smaller on purpose. The first is measured by
  * {@link expectNoAutoZoom}, because it is the one with a mechanical consequence;
- * the third by {@link expectProseReadable}, because a reading nothing checks is a
- * reading that drifts.
+ * the second by {@link expectProseReadable}, because a reading nothing checks is
+ * a reading that drifts.
  */
 const MINIMUM_CONTROL_TEXT = 16;
 
@@ -85,6 +118,7 @@ interface Styled {
     readonly defaultView: {
       readonly getComputedStyle: (element: object) => {
         readonly fontSize: string;
+        readonly overflowX: string;
       };
     };
   };
@@ -97,6 +131,7 @@ interface Styled {
  * library, so the shape the callback relies on is written down where it is used.
  */
 interface Prose extends Styled {
+  readonly closest: (selector: string) => object | null;
   readonly childNodes: Iterable<{
     readonly nodeType: number;
     readonly textContent: string | null;
@@ -150,21 +185,36 @@ export async function expectNoPageOverflow(page: Page): Promise<void> {
 }
 
 /**
+ * As much of an element as testing it against a selector needs.
+ *
+ * Declared here for the same reason {@link Styled} is: the package names no DOM
+ * library, so the shape the callback relies on is written down where it is used.
+ */
+interface Matchable {
+  readonly matches: (selector: string) => boolean;
+}
+
+/**
  * Fails when any visible element matching the selector is too small to tap.
  *
- * Hidden elements are skipped rather than failed: a closed drawer's entries and
- * a dialog that has not been opened have no box to measure, and asserting on
- * them would report a size failure for something nobody can touch. The match
- * itself is asserted to be non-empty, so a selector that has gone stale fails
- * here rather than passing by measuring nothing.
+ * Each element is held to 44px, or to 36px when it is one of Mere's small
+ * variants ({@link SMALL_TARGETS}). The floor is chosen per element rather than
+ * per selector, so a sweep over every control holds a full-size button to 44px
+ * even where the row beside it is allowed 36px.
+ *
+ * Hidden elements are skipped rather than failed: a dialog that has not been
+ * opened and a menu that is closed have no box to measure, and asserting on them
+ * would report a size failure for something nobody can touch. The match itself
+ * is asserted to be non-empty, so a selector that has gone stale fails here
+ * rather than passing by measuring nothing.
  *
  * @param page - The page to measure, already navigated and settled.
  * @param selector - The interactive elements to sample.
- * @throws {Error} When the selector matches nothing, or when a visible match is under
- *   44x44 CSS pixels.
+ * @throws {Error} When the selector matches nothing, or when a visible match is
+ *   under its floor in either dimension.
  * @example
  * ```ts
- * await expectTapTargets(page, ".drawer-side a");
+ * await expectTapTargets(page, BOTTOM_BAR_ENTRIES);
  * ```
  */
 export async function expectTapTargets(
@@ -181,40 +231,45 @@ export async function expectTapTargets(
       continue;
     }
     const box = await target.boundingBox();
-    const name = (await target.textContent())?.trim() ?? selector;
+    const small = await target.evaluate(
+      (element: Matchable, smallTargets: string) =>
+        element.matches(smallTargets),
+      SMALL_TARGETS,
+    );
+    const floor = small ? MINIMUM_SMALL_TAP_TARGET : MINIMUM_TAP_TARGET;
+    const name =
+      (await target.getAttribute("aria-label")) ??
+      (await target.textContent())?.trim() ??
+      selector;
     expect(box, `${selector} #${String(index)} has no box`).not.toBeNull();
     expect(
       box?.width ?? 0,
-      `"${name}" is narrower than ${String(MINIMUM_TAP_TARGET)}px`,
-    ).toBeGreaterThanOrEqual(MINIMUM_TAP_TARGET);
+      `"${name}" is narrower than ${String(floor)}px`,
+    ).toBeGreaterThanOrEqual(floor);
     expect(
       box?.height ?? 0,
-      `"${name}" is shorter than ${String(MINIMUM_TAP_TARGET)}px`,
-    ).toBeGreaterThanOrEqual(MINIMUM_TAP_TARGET);
+      `"${name}" is shorter than ${String(floor)}px`,
+    ).toBeGreaterThanOrEqual(floor);
   }
 }
 
 /**
  * Everything a thumb has to hit.
  *
- * Four kinds of control, and the first two are the reason this is not the
- * narrower selector it started as. `a.btn` sampled only the anchors already
- * styled as buttons - the class that was never at risk - and excluded the bare
- * `link` anchor, which is 18px tall and is the *only* navigation on every card
- * in every console list below `sm`. A sampler that cannot match the failing
- * class cannot fail on it, so the requirement it was standing in for was not
- * being held. `a[href]` matches both.
+ * Three kinds of control. `a[href]` rather than a class, because a sampler that
+ * matched only anchors styled as buttons would miss the bare link - the one at
+ * risk of being a line of text tall - and a sampler that cannot match the
+ * failing element cannot fail on it.
  *
- * `label.btn` is the drawer's hamburger, which is a control rather than a
- * caption. `label:has(input[type='checkbox'])` is a checkbox's tap target: the
- * box itself is deliberately left at 20px and the label wrapped around it is
- * what a thumb aims at, which is the design `fields.tsx` writes down, so the
- * label is the thing worth measuring and the box is not.
+ * `label.mere-check` is a checkbox's or a radio's tap target: the box itself is
+ * deliberately left at Mere's icon size and the label wrapped around it is what a
+ * thumb aims at, so the label is the thing worth measuring and the box is not.
+ * Mere sizes it as a small control, so it is held to 36px.
  *
- * A field's caption - a bare `label` pointing at an input by `htmlFor` - is
- * deliberately absent. It is a 24px line of text that happens to focus the
- * control when tapped, not a control in its own right, and the control it names
- * is measured through {@link ENTRY_FIELDS}.
+ * A field's caption - a `label.mere-label` pointing at an input by `for` - is
+ * deliberately absent. It is a line of text that happens to focus the control
+ * when tapped, not a control in its own right, and the control it names is
+ * measured through {@link ENTRY_FIELDS}.
  *
  * The one exemption is an anchor inside a paragraph, written as `:not(p a)` so
  * that it exempts the position rather than the element - the same component
@@ -231,20 +286,24 @@ export async function expectTapTargets(
  * are different defects with different fixes and reading one failure should not
  * hide the other.
  */
-const CONTROLS =
-  "button, a[href]:not(p a), label.btn, label:has(input[type='checkbox'])";
+const CONTROLS = "button, a[href]:not(p a), label.mere-check";
 
-/** The text entry controls on an end-user surface. */
-const ENTRY_FIELDS = "input:not([type='checkbox']), select, textarea";
+/**
+ * The text entry controls.
+ *
+ * Checkboxes and radios are absent: each is measured through the
+ * `label.mere-check` that wraps it, which is its target (see {@link CONTROLS}).
+ */
+const ENTRY_FIELDS =
+  "input:not([type='checkbox']):not([type='radio']), select, textarea";
 
 /**
  * Fails when any visible entry control renders text a mobile browser would zoom.
  *
- * Measured rather than asserted on a class, because the class is only a request:
- * `max-sm:text-base` on a control that daisyUI sizes through a more specific
- * selector, or inside a container that sets its own size, is a class that is in
- * the markup and not in the layout. `getComputedStyle` is the only thing that
- * knows which won.
+ * Measured rather than asserted on a class, because a class is only a request: a
+ * control sized through a more specific selector, or inside a container that sets
+ * its own size, carries a class that is in the markup and not in the layout.
+ * `getComputedStyle` is the only thing that knows which won.
  *
  * A page with no entry controls passes rather than failing. The pages that carry
  * them assert separately, through {@link expectTapTargets}, that the selector
@@ -284,36 +343,36 @@ export async function expectNoAutoZoom(page: Page): Promise<void> {
 }
 
 /**
- * Running prose, as a selector.
+ * Running prose, measured against the 16px floor.
  *
- * FR-004's floor covers more than the fields a browser zooms, and the reading
- * written in `apps/web/src/components/layout.tsx` says what: prose addressed to
- * the reader - descriptions, hints, empty states, validation and status
- * messages - as against an annotation layer of badges, timestamps, monospace
- * identifiers and the labelled values inside a mobile card, which the approved
- * wireframes fix below 16px on purpose. That reading is only worth writing down
- * if something checks it, so this is where prose lives structurally:
+ * FR-004's floor covers more than the fields a browser zooms: prose addressed to
+ * the reader - descriptions, empty states, alerts, status messages - which Mere
+ * sets at body size, and so at 16px on a touch screen. That reading is only
+ * worth writing down if something checks it, so this is where prose lives
+ * structurally ({@link PROSE}):
  *
- * - `p`, which this product uses for nothing but prose, less the monospace ones
- *   - a `p` in a monospace face is a value being shown exactly (the rule
- *   builder's pattern preview), which the reading excludes as an identifier.
+ * - `p`, which this product uses for prose.
  * - `li`, for prose that comes as a list: the simulator reports each refused
  *   scope and the reason it was refused as one list item.
- * - `.label-text` and `legend`, the captions above a control and above a group
+ * - `.mere-label` and `legend`, the captions above a control and above a group
  *   of them. Not prose in the strict sense, but read the same way and sized the
- *   same way, and `fields.tsx` already raises the shared one - so leaving the
- *   half-dozen written by hand at 14px is a difference with no reason behind it.
+ *   same way.
  * - `[data-prose]`, for the two lines that cannot be a `p`: a rule card's
  *   summary and its description sit inside the `button` that expands the card,
  *   whose content model admits no paragraph.
  *
+ * Anything inside Mere's annotation layer ({@link ANNOTATIONS}) is exempt, which
+ * is Mere's type scale rather than a loophole: a hint beside a control, a field's
+ * error, a badge, and a value shown exactly in code or a monospace face are set
+ * a step below body size on purpose. The exemption is tested with `closest`, so
+ * it covers the element and everything inside one.
+ *
  * Measured on the element that carries the text rather than on the text, so a
- * paragraph that sets 12px and holds a `code` child is reported against the
- * paragraph, which is where the class that caused it lives. An element with no
- * text of its own is skipped for the same reason: the picker's choices are
- * `li`s inside a daisyUI menu, which sizes them at 14px, and every word in them
- * is inside a 16px `button` - the `li`'s own size governs nothing, and failing on
- * it would be reporting a number nobody can read.
+ * paragraph that sets a small size and holds a `code` child is reported against
+ * the paragraph, which is where the class that caused it lives. An element with
+ * no text of its own is skipped for the same reason: a list item whose every
+ * word is inside a button governs nothing with its own size, and failing on it
+ * would be reporting a number nobody can read.
  *
  * @param page - The page to measure, already navigated and settled.
  * @throws {Error} When visible prose renders under 16px.
@@ -332,17 +391,22 @@ export async function expectProseReadable(page: Page): Promise<void> {
     if (!(await passage.isVisible())) {
       continue;
     }
-    const measured = await passage.evaluate((element: Prose) => ({
-      // 3 is `Node.TEXT_NODE`, spelled as its value because this package names
-      // no DOM library and so has no `Node` to read it from.
-      carriesText: [...element.childNodes].some(
-        (node) => node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
-      ),
-      size: Number.parseFloat(
-        element.ownerDocument.defaultView.getComputedStyle(element).fontSize,
-      ),
-    }));
-    if (!measured.carriesText) {
+    const measured = await passage.evaluate(
+      (element: Prose, annotations: string) => ({
+        annotation: element.closest(annotations) !== null,
+        // 3 is `Node.TEXT_NODE`, spelled as its value because this package names
+        // no DOM library and so has no `Node` to read it from.
+        carriesText: [...element.childNodes].some(
+          (node) =>
+            node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
+        ),
+        size: Number.parseFloat(
+          element.ownerDocument.defaultView.getComputedStyle(element).fontSize,
+        ),
+      }),
+      ANNOTATIONS,
+    );
+    if (measured.annotation || !measured.carriesText) {
       continue;
     }
     const text = (await passage.textContent())?.trim() ?? "";
@@ -354,8 +418,14 @@ export async function expectProseReadable(page: Page): Promise<void> {
 }
 
 /** Where prose lives in this product's markup. See {@link expectProseReadable}. */
-const PROSE =
-  "p:not(.font-mono), li:not(.font-mono), .label-text, legend, [data-prose]";
+const PROSE = "p, li, .mere-label, legend, [data-prose]";
+
+/**
+ * Mere's annotation layer, exempt from the prose floor: hints, field errors,
+ * badges, and code or monospace values. See {@link expectProseReadable}.
+ */
+const ANNOTATIONS =
+  ".mere-hint, .mere-error, .mere-badge, code, pre, kbd, samp, .signet-mono";
 
 /**
  * Asserts a page is readable and operable at the mobile viewport.
@@ -402,7 +472,7 @@ test.describe("end-user surfaces", () => {
       page.getByRole("button", { name: "Deny", exact: true }),
     ).toBeVisible();
     // Every scope the app asked for is readable, technical string included.
-    const scopes = page.locator("main ul li, .card-body ul li");
+    const scopes = page.locator("main ul li");
     expect(await scopes.count()).toBeGreaterThan(0);
     await decideConsent(page, "Allow");
 
@@ -440,92 +510,40 @@ test.describe("end-user surfaces", () => {
   });
 });
 
-/** The endpoint every endpoint-scoped console route below hangs off. */
-const ENDPOINT = `${SIGNET}/console/t/demo/e/pathling`;
-
 /**
- * The console routes swept at the mobile viewport, and how each says it arrived.
+ * The console routes swept at the mobile viewport.
  *
- * A heading rather than a `load` event, because every one of these pages fetches
- * what it shows: measuring a page whose panels are still spinners would report
- * that an empty column fits, which is true and worthless.
+ * Each says it has arrived with a heading rather than a `load` event, because
+ * every one of these pages fetches what it shows: measuring a page whose panels
+ * are still spinners would report that an empty column fits, which is true and
+ * worthless.
  *
  * The policy and launch pages are deliberately absent. They are the feature's
  * third story - the dense tools - and sweeping them here would report their
- * defects against this story's fixes.
+ * defects against this story's fixes; "dense tools" below measures them.
  */
-const CONSOLE_ROUTES: readonly {
-  readonly name: string;
-  readonly url: string;
-  readonly heading: string;
-}[] = [
-  {
-    name: "the endpoint list",
-    url: `${SIGNET}/console/t/demo`,
-    heading: "Endpoints",
-  },
-  {
-    name: "the audit trail",
-    url: `${SIGNET}/console/t/demo/audit`,
-    heading: "Audit",
-  },
-  {
-    name: "tenant settings",
-    url: `${SIGNET}/console/t/demo/settings`,
-    heading: "Tenant settings",
-  },
-  { name: "the user list", url: USERS, heading: "Users" },
-  { name: "the endpoint overview", url: ENDPOINT, heading: "Integration" },
-  { name: "the client list", url: `${ENDPOINT}/clients`, heading: "Clients" },
-  {
-    name: "a client's detail",
-    url: `${ENDPOINT}/clients/stub-app`,
-    heading: "Registration",
-  },
-  {
-    name: "the signing keys",
-    url: `${ENDPOINT}/keys`,
-    heading: "Signing keys",
-  },
-  {
-    name: "the identity settings",
-    url: `${ENDPOINT}/identity`,
-    heading: "Identity provider",
-  },
-  {
-    name: "the trust settings",
-    url: `${ENDPOINT}/trust`,
-    heading: "Trust and tickets",
-  },
-  {
-    // Populated rather than empty, and that is the whole reason it is worth
-    // sweeping. The seed files two requests with long, entirely legal values -
-    // see `scripts/seedStack.mjs` - because this route used to be measurable only
-    // in its empty state: the endpoint accepted no self-serve requests, so no
-    // request could exist, and an empty queue fits any viewport.
-    name: "the registration requests",
-    url: `${ENDPOINT}/requests`,
-    heading: "Registration requests",
-  },
-];
-
-/** The console's own navigation entries, in the drawer the hamburger opens. */
-const DRAWER_ENTRIES = ".drawer-side a";
+const CONSOLE_ROUTES = CONSOLE_PAGES.filter((route) => route.dense !== true);
 
 /**
- * Opens the navigation drawer and waits for it to be on screen.
+ * The console's destinations, in the order the navigation lists them.
  *
- * The drawer is a checkbox and a label, so it has no ARIA state to wait on; the
- * first entry becoming visible is what says it has slid in.
- *
- * @param page - A console page at a viewport below the drawer's `lg` breakpoint.
- * @returns The drawer's navigation entries, for the caller to act on.
+ * Four, which is within the two to five Mere allows a bottom bar. "Settings"
+ * rather than the page's own "Tenant settings", because a bottom bar's label is
+ * one word or two short ones.
  */
-async function openDrawer(page: Page): Promise<Locator> {
-  await page.getByLabel("Open navigation").click();
-  const entries = page.locator(DRAWER_ENTRIES);
-  await expect(entries.first()).toBeVisible();
-  return entries;
+const DESTINATIONS = ["Endpoints", "Users", "Audit", "Settings"] as const;
+
+/** The console's navigation entries, which below 48rem are the bottom bar. */
+const BOTTOM_BAR_ENTRIES = "nav.mere-sidenav-bottom a.mere-sidenav-link";
+
+/**
+ * The console's main navigation, by its role and name.
+ *
+ * @param page - A console page.
+ * @returns The `nav` landmark holding the destinations.
+ */
+function mainNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Main" });
 }
 
 test.describe("console surfaces", () => {
@@ -541,17 +559,11 @@ test.describe("console surfaces", () => {
       ).toBeVisible();
 
       await expectUsableOnAPhone(page);
-
-      // Again with the drawer open: an overlay is laid out over the page rather
-      // than inside it, so a drawer wider than the viewport is a defect the
-      // closed measurement cannot see.
-      await openDrawer(page);
-      await expectNoPageOverflow(page);
-      await expectTapTargets(page, DRAWER_ENTRIES);
+      await expectTapTargets(page, BOTTOM_BAR_ENTRIES);
     });
   }
 
-  test("opens, navigates and closes the console drawer by touch", async ({
+  test("puts the destinations in a bottom bar and navigates by touch", async ({
     page,
   }) => {
     await page.goto(`${SIGNET}/console/t/demo`);
@@ -559,62 +571,91 @@ test.describe("console surfaces", () => {
       page.getByRole("heading", { name: "Endpoints" }),
     ).toBeVisible();
 
-    // Closed to begin with: below `lg` the sidebar is an overlay, not a column.
-    await expect(page.locator(DRAWER_ENTRIES).first()).toBeHidden();
+    // At the foot of the viewport, where a thumb reaches, and always there:
+    // nothing has to be opened before a destination can be reached.
+    const viewportHeight = page.viewportSize()?.height ?? 0;
+    const bar = await mainNavigation(page).boundingBox();
+    expect(bar, "the navigation has no box").not.toBeNull();
+    expect(
+      Math.abs((bar?.y ?? 0) + (bar?.height ?? 0) - viewportHeight),
+      "the navigation is not at the foot of the viewport",
+    ).toBeLessThanOrEqual(1);
 
-    const entries = await openDrawer(page);
-    await entries.filter({ hasText: "Audit" }).click();
+    for (const destination of DESTINATIONS) {
+      const entry = mainNavigation(page).getByRole("link", {
+        name: destination,
+        exact: true,
+      });
+      await expect(entry).toBeVisible();
+      await expectWithinViewport(page, entry);
+      const box = await entry.boundingBox();
+      expect(
+        box?.y ?? 0,
+        `"${destination}" is above the bottom bar`,
+      ).toBeGreaterThanOrEqual(bar?.y ?? 0);
+    }
+    await expectTapTargets(page, BOTTOM_BAR_ENTRIES);
 
-    // Navigating closes it, so the page arrived at is the page on screen.
+    const endpoints = mainNavigation(page).getByRole("link", {
+      name: "Endpoints",
+      exact: true,
+    });
+    const audit = mainNavigation(page).getByRole("link", {
+      name: "Audit",
+      exact: true,
+    });
+    await expect(endpoints).toHaveAttribute("aria-current", "page");
+    await expect(audit).not.toHaveAttribute("aria-current", "page");
+
+    // Tapped rather than clicked: this project emulates a touch screen, and a tap
+    // is what a thumb sends. The current destination moves with the page.
+    await audit.tap();
     await expect(page.getByRole("heading", { name: "Audit" })).toBeVisible();
-    await expect(page.locator(DRAWER_ENTRIES).first()).toBeHidden();
-
-    // And the shaded area beside the drawer closes it without navigating
-    // anywhere. Aimed to the right of the 256px drawer rather than at the
-    // overlay's centre: the overlay covers the whole viewport, so its middle is
-    // behind the drawer, which is not somewhere a thumb could reach it.
-    await openDrawer(page);
-    await page
-      .getByLabel("Close navigation")
-      .click({ position: { x: 320, y: 400 } });
-    await expect(page.locator(DRAWER_ENTRIES).first()).toBeHidden();
     await expect(page).toHaveURL(`${SIGNET}/console/t/demo/audit`);
+    await expect(audit).toHaveAttribute("aria-current", "page");
+    await expect(endpoints).not.toHaveAttribute("aria-current", "page");
   });
 
-  test("renders the console's clients as labelled cards on a phone", async ({
+  test("holds the client list in its own scrolling region on a phone", async ({
     page,
   }) => {
     await page.goto(`${ENDPOINT}/clients`);
     await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
 
-    // The table is what a desktop shows, and at 360px it must not be what is on
-    // screen: a five-column table here is how a column ends up off the edge.
-    await expect(page.locator("table")).toBeHidden();
-
-    // One card per client, each titled by the first column and carrying every
-    // other column as a labelled value - including "Grants", which the desktop
-    // table used to drop below `sm` (SC-003).
-    const card = page
-      .getByRole("listitem")
-      .filter({ hasText: "Stub SMART app" });
-    await expect(card).toBeVisible();
+    // One table at every width. A wide one scrolls sideways inside its wrap, so
+    // the wrap has to be a region a screen reader can name and a keyboard can
+    // reach - otherwise the columns past the edge are reachable only by touch.
+    const wrap = page.locator(".mere-table-wrap").filter({
+      has: page.getByRole("link", { name: "Stub SMART app" }),
+    });
+    await expect(wrap).toHaveCount(1);
+    await expect(wrap).toHaveAttribute("role", "region");
+    await expect(wrap).toHaveAccessibleName(/\S/);
+    await expect(wrap).toHaveAttribute("tabindex", "0");
+    await expect(wrap.locator("table.mere-table")).toBeVisible();
     await expect(
-      card.getByRole("link", { name: "Stub SMART app" }),
+      wrap.getByRole("link", { name: "Stub SMART app" }),
     ).toBeVisible();
-    await expect(card.getByText("Authentication")).toBeVisible();
-    await expect(card.getByText("Grants")).toBeVisible();
-    await expect(card.getByText("Status")).toBeVisible();
-    await expect(card.getByText("authorization_code")).toBeVisible();
-
-    // And the row's action still works from the card: tapping the title opens
-    // the client, which is the one thing a row offers (FR-006).
-    await card.getByRole("link", { name: "Stub SMART app" }).click();
     await expect(
-      page.getByRole("heading", { name: "Stub SMART app" }),
-    ).toBeVisible();
+      wrap.getByRole("columnheader", { name: "Grants" }),
+    ).toBeAttached();
+
+    await wrap.focus();
+    await expect(wrap).toBeFocused();
+
+    // The wrap stays inside the viewport and scrolls rather than clipping, and
+    // the page itself does not scroll sideways at all.
+    await expectWithinViewport(page, wrap);
+    expect(
+      await wrap.evaluate(
+        (element: Styled) =>
+          element.ownerDocument.defaultView.getComputedStyle(element).overflowX,
+      ),
+    ).toMatch(/^(auto|scroll)$/);
+    await expectNoPageOverflow(page);
   });
 
-  test("keeps a signing key's own action operable in its card", async ({
+  test("keeps a signing key's own action operable in its row", async ({
     page,
   }) => {
     // A per-row button rather than a link: the keys list is the only console list
@@ -624,19 +665,14 @@ test.describe("console surfaces", () => {
     await expect(
       page.getByRole("heading", { name: "Signing keys" }),
     ).toBeVisible();
-    await expect(page.locator("table")).toBeHidden();
 
-    const card = page
-      .getByRole("listitem")
-      .filter({ hasText: "active" })
-      .first();
-    await expect(card.getByText("Created")).toBeVisible();
-    await expect(card.getByRole("button", { name: "Retire" })).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: "active" }).first();
+    await expect(row.getByRole("button", { name: "Retire" })).toBeVisible();
     await expectTapTargets(page, CONTROLS);
   });
 
   test("fits a user's detail page on a phone", async ({ page }) => {
-    // Reached by tapping the card rather than by address: an end user's
+    // Reached by tapping the row's link rather than by address: an end user's
     // identifier is minted by the seed, so there is no URL to write down here.
     await page.goto(USERS);
     await page.getByRole("link", { name: "Dr Casey Clinician" }).click();
@@ -655,7 +691,7 @@ test.describe("console surfaces", () => {
     // claims and a page can satisfy the first by clipping the second (FR-007).
     await page.goto(`${ENDPOINT}/requests`);
     const pending = page
-      .locator("section.card")
+      .locator("section.mere-panel")
       .filter({ hasText: SEED.longRequestName });
 
     // The contact address, the launch URI and the note: one unbroken word each,
@@ -699,44 +735,25 @@ test.describe("console surfaces", () => {
   test("fits the passkey dialog on a phone", async ({ page }) => {
     // No test opened this dialog at a mobile viewport, which is why nothing saw
     // that its close button came out 42px wide. It is an overlay rather than a
-    // route, so the sweep cannot reach it: it has to be opened.
-    //
-    // The list is answered by a fixture rather than by the account's own
-    // passkeys, and for a reason the empty state cannot cover: the row's remove
-    // control is an icon and nothing else, and the console session used here
-    // holds no passkey - registering one needs a virtual authenticator and would
-    // put this file in the business of `passkeys.spec.ts`.
-    await page.route("**/api/v1/account/passkeys", async (route) => {
-      await route.fulfill({
-        json: {
-          passkeys: [
-            {
-              id: "11111111-2222-3333-4444-555555555555",
-              name: "Work laptop",
-              createdAt: "2026-08-01T09:15:00.000Z",
-              lastUsedAt: "2026-08-14T22:41:00.000Z",
-            },
-            {
-              id: "66666666-7777-8888-9999-000000000000",
-              name: "Personal phone, enrolled at the Brisbane connectathon",
-              createdAt: "2026-08-02T01:05:00.000Z",
-              lastUsedAt: null,
-            },
-          ],
-        },
-      });
-    });
+    // route, so the sweep cannot reach it: it has to be opened. The list is a
+    // fixture, so the rows' icon-only remove controls exist to be measured.
+    await stubPasskeys(page);
 
     await page.goto(`${SIGNET}/console/t/demo`);
     await openPasskeyDialog(page);
-    await expect(page.getByText("Work laptop")).toBeVisible();
+    await expect(
+      page.getByRole("rowheader", { name: "Work laptop" }),
+    ).toBeVisible();
 
     await expectUsableOnAPhone(page);
 
     // Named individually as well, because the two that were wrong are the two
     // with no text in them, and a sweep that skipped them would still pass.
-    await expectTapTargets(page, ".modal-box button[aria-label='Close']");
-    await expectTapTargets(page, ".modal-box [aria-label^='Remove ']");
+    await expectTapTargets(
+      page,
+      "dialog.mere-dialog button[aria-label='Close']",
+    );
+    await expectTapTargets(page, "dialog.mere-dialog [aria-label^='Remove ']");
   });
 
   test("fits the tenant list shown for a tenant you do not belong to", async ({
@@ -757,46 +774,41 @@ test.describe("console surfaces", () => {
 });
 
 /**
- * The widths where an arrangement changes, which are the widths a discontinuity
- * can hide at.
+ * The widths either side of the one breakpoint, which are the widths a
+ * discontinuity can hide at.
  *
  * FR-011 asks that the layout be continuous: at every width from 360px up, a page
- * uses either the mobile or the desktop arrangement of each component, and there is
- * no width in between at which content is clipped or the body scrolls sideways.
- * Three widths cannot prove "every", but a discontinuity can only be introduced
- * where an arrangement switches, and the console has two such points. `sm` is where
- * the card list gives way to the table, so 640px is the first width at which a
- * table has to fit; `lg` is where the drawer stops being an overlay and becomes a
- * column, so 1023px is the last width at which it is laid over the page.
+ * uses either the phone or the desktop arrangement, and there is no width in
+ * between at which content is clipped or the body scrolls sideways. Two widths
+ * cannot prove "every", but a discontinuity can only be introduced where an
+ * arrangement switches, and Mere has one such point: `max-width: 48rem`, which is
+ * 768px and inclusive. 768px is therefore the widest phone layout - the bottom
+ * bar, with the most room for content it will ever have to share - and 769px the
+ * narrowest desktop one, with the side navigation taking a column from the page.
  */
-const CONTINUITY_WIDTHS = [640, 1023] as const;
+const CONTINUITY_WIDTHS = [768, 769] as const;
+
+/** The last width at which the phone arrangement applies. */
+const WIDEST_PHONE = 768;
 
 /**
  * The routes swept at those widths, chosen for what changes shape on them.
  *
  * The audit trail carries the console's widest table - five columns, one of them
- * structured detail - so 640px is the width at which it is most likely to push the
- * page out. The client list is the one whose card rendering the mobile sweep
- * asserts, so it is the one whose other direction is worth measuring at the width
- * where it takes over. The endpoint overview has no table at all: it is a detail
- * page with a tab strip and copyable issuer URLs, which is what keeps the drawer
- * measurement from being made only against lists.
+ * structured detail - so the narrowest desktop width, with the side navigation
+ * beside it, is where it is most likely to push the page out. The client list is
+ * the one the mobile sweep asserts scrolls inside its region, so it is the one
+ * worth measuring either side of the switch. The endpoint overview has no table
+ * at all: it is a detail page with a tab strip and copyable issuer URLs, which
+ * keeps the measurement from being made only against lists.
  */
-const CONTINUITY_ROUTES: readonly {
-  readonly name: string;
-  readonly url: string;
-  readonly heading: string;
-}[] = [
-  {
-    name: "the audit trail",
-    url: `${SIGNET}/console/t/demo/audit`,
-    heading: "Audit",
-  },
-  { name: "the client list", url: `${ENDPOINT}/clients`, heading: "Clients" },
-  { name: "the endpoint overview", url: ENDPOINT, heading: "Integration" },
-];
+const CONTINUITY_ROUTES = CONSOLE_PAGES.filter((route) =>
+  ["the audit trail", "the client list", "the endpoint overview"].includes(
+    route.name,
+  ),
+);
 
-test.describe("console surfaces between the breakpoints", () => {
+test.describe("console surfaces either side of the breakpoint", () => {
   test.use({ storageState: CONSOLE_STORAGE_STATE });
 
   for (const route of CONTINUITY_ROUTES) {
@@ -811,29 +823,24 @@ test.describe("console surfaces between the breakpoints", () => {
         ).toBeVisible();
         await expectNoPageOverflow(page);
 
-        // Below `lg` the drawer is still laid over the page rather than beside
-        // it, so the overlay state has to be measured here too - 1023px is the
-        // last width at which it exists at all.
-        await openDrawer(page);
-        await expectNoPageOverflow(page);
+        // And the navigation took the arrangement this width calls for: the
+        // full-width bar at the foot up to the breakpoint, a side column past it.
+        const navigation = await mainNavigation(page).boundingBox();
+        expect(navigation, "the navigation has no box").not.toBeNull();
+        if (width <= WIDEST_PHONE) {
+          expect(
+            navigation?.width ?? 0,
+            `the navigation is not a bottom bar at ${String(width)}px`,
+          ).toBeGreaterThanOrEqual(width - 1);
+        } else {
+          expect(
+            navigation?.width ?? width,
+            `the navigation is not a side column at ${String(width)}px`,
+          ).toBeLessThan(width / 2);
+        }
       }
     });
   }
-
-  test("shows the client list as a table from sm upward", async ({ page }) => {
-    // The other direction of FR-005's switch, measured at the width it happens
-    // rather than at a desktop width where it proves less: 640px is `sm`, the
-    // first width at which the table is what renders.
-    await page.setViewportSize({ width: CONTINUITY_WIDTHS[0], height: 780 });
-    await page.goto(`${ENDPOINT}/clients`);
-    await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
-
-    await expect(page.locator("table")).toBeVisible();
-    await expect(
-      page.getByRole("listitem").filter({ hasText: "Stub SMART app" }),
-    ).toBeHidden();
-    await expectNoPageOverflow(page);
-  });
 });
 
 test.describe("the console sign-in page", () => {
@@ -856,20 +863,20 @@ const POLICY = `${ENDPOINT}/policy`;
 const LAUNCH = `${ENDPOINT}/launch`;
 
 /**
- * One of the console's cards, found by the heading it carries.
+ * One of the console's panels, found by the heading it carries.
  *
  * The policy page stacks nine of them on a phone, and almost every label on it -
- * "Add rule", "Simulate", "Values" - appears in more than one. Scoping to the card
- * is what keeps an assertion about the scope grants from passing because the claims
- * card happened to satisfy it.
+ * "Add rule", "Simulate", "Values" - appears in more than one. Scoping to the
+ * panel is what keeps an assertion about the scope grants from passing because
+ * the claims panel happened to satisfy it.
  *
- * @param page - The page the card is on.
- * @param title - The card's heading, matched exactly.
- * @returns The card's `section`.
+ * @param page - The page the panel is on.
+ * @param title - The panel's heading, matched exactly.
+ * @returns The panel's `section`.
  */
 function panelTitled(page: Page, title: string): Locator {
   return page
-    .locator("section.card")
+    .locator("section.mere-panel")
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 }
 
@@ -969,8 +976,8 @@ test.describe("dense tools", () => {
       "Scope mappings",
       "Response parameters",
     ]) {
-      const card = panelTitled(page, list);
-      await card.getByRole("button", { name: "Add rule" }).click();
+      const panel = panelTitled(page, list);
+      await panel.getByRole("button", { name: "Add rule" }).click();
       await expectNoPageOverflow(page);
       await expectTapTargets(page, ENTRY_FIELDS);
     }
@@ -1074,14 +1081,16 @@ test.describe("dense tools", () => {
     await expect(save.getByText("added,")).toBeVisible();
     await expectScrollsInsideItself(page, save.locator("pre"));
 
-    // The history is a table on a desktop and a stack of cards here, and the
-    // publish action stays with the version it belongs to (FR-006).
+    // The history is the same table as on a desktop, scrolling inside its own
+    // region rather than widening the page, so the publish action stays in the
+    // row of the version it belongs to (FR-006).
     const versions = panelTitled(page, "Versions");
-    await expect(versions.locator("table")).toBeHidden();
-    await expect(versions.getByRole("listitem").first()).toBeVisible();
+    const history = versions.locator(".mere-table-wrap");
+    await expect(history.locator("table.mere-table")).toBeVisible();
     await expect(
-      versions.getByRole("listitem").first().getByText("What changed"),
-    ).toBeVisible();
+      history.getByRole("columnheader", { name: "What changed" }),
+    ).toBeAttached();
+    await expectWithinViewport(page, history);
     await expectUsableOnAPhone(page);
   });
 

@@ -7,7 +7,6 @@
  * Author: John Grimes
  */
 
-import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
@@ -28,7 +27,7 @@ export default defineConfig(({ mode }) => {
   const serverUrl = env.SIGNET_SERVER_URL ?? "http://localhost:3000";
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react()],
     server: {
       // Strict, because the server's SIGNET_PUBLIC_URL names this origin: passkey
       // ceremonies are verified against it, so a silent move to the next free port

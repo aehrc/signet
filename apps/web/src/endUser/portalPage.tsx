@@ -21,10 +21,10 @@
  * would be a way to read a credential out of the database. The portal says so, and says
  * who to ask.
  *
- * The layout is already a single column at every width, so the mobile work here is
- * the page's own padding and the wrapping of what it displays back: a redirect URI,
- * an issuer and a discovery URL are each one long word with nothing to break at.
- * The form's controls take their mobile sizing from `../components/fields.js`.
+ * The layout is a single column at every width, so the mobile work here is the
+ * keyboard each input asks for and the wrapping of what the page displays back: a
+ * redirect URI, an issuer and a discovery URL are each one long word with nothing to
+ * break at, which Mere's key-value list and `CopyableValue` let break anywhere.
  *
  * Author: John Grimes
  */
@@ -51,6 +51,7 @@ import {
   ErrorAlert,
   InfoAlert,
   Loading,
+  PageHeader,
   Panel,
   ShownOnce,
 } from "../components/layout.js";
@@ -113,55 +114,43 @@ export function PortalPage() {
   if (tenant === undefined || endpoint === undefined) {
     return (
       <CentredShell title="Not found">
-        <p className="text-base-content/70 text-sm max-sm:text-base">
-          This portal belongs to a particular endpoint.
-        </p>
+        <p>This portal belongs to a particular endpoint.</p>
       </CentredShell>
     );
   }
 
   return (
-    <div className="bg-base-200 min-h-screen p-6 max-sm:p-4">
-      <div className="mx-auto max-w-3xl">
-        <header className="mb-6">
-          <BrandMark />
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight break-words">
-            Register an app
-          </h1>
-          <p className="text-base-content/70 mt-1 max-w-2xl text-sm break-words max-sm:text-base">
-            Ask for a client on this endpoint. An administrator reviews the
-            request; once it is approved, come back here with your tracking
-            token to collect the client identifier.
-          </p>
-        </header>
+    <main className="signet-page">
+      <BrandMark />
+      <PageHeader
+        title="Register an app"
+        description="Ask for a client on this endpoint. An administrator reviews the request; once it is approved, come back here with your tracking token to collect the client identifier."
+      />
 
-        {issuedToken === undefined ? null : (
-          <div className="mb-6">
-            <ShownOnce title="Tracking token" value={issuedToken} />
-          </div>
-        )}
+      {issuedToken === undefined ? null : (
+        <ShownOnce title="Tracking token" value={issuedToken} />
+      )}
 
-        <RequestPanel
-          tenant={tenant}
-          endpoint={endpoint}
-          onSubmitted={(request, token) => {
-            setRequestId(request.id);
-            setTrackingToken(token);
-            setIssuedToken(token);
-            rememberRequest(request.id, token);
-          }}
-        />
+      <RequestPanel
+        tenant={tenant}
+        endpoint={endpoint}
+        onSubmitted={(request, token) => {
+          setRequestId(request.id);
+          setTrackingToken(token);
+          setIssuedToken(token);
+          rememberRequest(request.id, token);
+        }}
+      />
 
-        <StatusPanel
-          tenant={tenant}
-          endpoint={endpoint}
-          requestId={requestId}
-          trackingToken={trackingToken}
-          onRequestId={setRequestId}
-          onTrackingToken={setTrackingToken}
-        />
-      </div>
-    </div>
+      <StatusPanel
+        tenant={tenant}
+        endpoint={endpoint}
+        requestId={requestId}
+        trackingToken={trackingToken}
+        onRequestId={setRequestId}
+        onTrackingToken={setTrackingToken}
+      />
+    </main>
   );
 }
 
@@ -224,7 +213,7 @@ function RequestForm({
   return (
     <Panel title="Your app">
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           setPending(true);
@@ -257,6 +246,7 @@ function RequestForm({
           onChange={setName}
           error={issues["name"]}
           hint="Shown to users on the consent screen, so name it as they would recognise it."
+          autoComplete="off"
           required
         />
         <TextField
@@ -266,6 +256,7 @@ function RequestForm({
           onChange={setContactEmail}
           error={issues["contactEmail"]}
           hint="Where the administrator reaches you about this request."
+          autoComplete="email"
           required
         />
         <SelectField
@@ -300,10 +291,12 @@ function RequestForm({
         {kind === "smart" ? (
           <TextField
             label="Launch URI"
+            type="url"
             value={launchUri}
             onChange={setLaunchUri}
             error={issues["launchUri"]}
             hint="Where an EHR should open your app. Leave blank if it is only launched standalone."
+            autoComplete="off"
           />
         ) : null}
         <ListField
@@ -374,7 +367,7 @@ function StatusPanel({
       description="Paste the identifier and tracking token you were given when you submitted."
     >
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           setPending(true);
@@ -396,12 +389,14 @@ function StatusPanel({
           label="Request identifier"
           value={requestId}
           onChange={onRequestId}
+          autoComplete="off"
           required
         />
         <TextField
           label="Tracking token"
           value={trackingToken}
           onChange={onTrackingToken}
+          autoComplete="off"
           required
         />
         <div>
@@ -414,7 +409,8 @@ function StatusPanel({
       )}
 
       {result === undefined ? null : (
-        <div className="border-base-300 border-t pt-3">
+        <>
+          <hr />
           <DetailList>
             <DetailRow label="Status">
               <StatusBadge tone={toneForStatus(result.request.status)}>
@@ -430,13 +426,10 @@ function StatusPanel({
             </DetailRow>
             {result.request.decisionNote === null ? null : (
               <DetailRow label="Note from the reviewer">
-                {/* A detail row's value is usually an identifier or a chip that
-                    sets its own size, which is why the row stays at 14px. This
-                    one is a sentence somebody wrote to be read, so it takes the
-                    prose floor and is marked for the assertion that holds it. */}
-                <span data-prose className="max-sm:text-base">
-                  {result.request.decisionNote}
-                </span>
+                {/* A sentence somebody wrote to be read, where the other values
+                    are identifiers, so it is marked for the responsive spec's
+                    assertion that prose holds body size on a phone. */}
+                <span data-prose>{result.request.decisionNote}</span>
               </DetailRow>
             )}
             {result.clientId === undefined ? null : (
@@ -460,15 +453,13 @@ function StatusPanel({
           </DetailList>
 
           {result.request.status === "approved" ? (
-            <div className="mt-3">
-              <InfoAlert>
-                If your app needs a client secret, the administrator who
-                approved this request has it: it is shown to them once and
-                cannot be read again from here.
-              </InfoAlert>
-            </div>
+            <InfoAlert>
+              If your app needs a client secret, the administrator who approved
+              this request has it: it is shown to them once and cannot be read
+              again from here.
+            </InfoAlert>
           ) : null}
-        </div>
+        </>
       )}
     </Panel>
   );

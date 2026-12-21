@@ -21,10 +21,10 @@
  * into a sentence - see `./scopeDescriptions.js`.
  *
  * They are also the pages most likely to be read on a phone: an authorization redirect
- * arrives on whatever device the app is running on. The `max-sm:` classes are that
- * half of the layout - the two consent decisions stack full-width rather than sitting
- * side by side as a pair of 70px buttons, the scope descriptions read at 16px, and
- * every identifier is allowed to break rather than widen the card.
+ * arrives on whatever device the app is running on. Below 48rem the two consent
+ * decisions stack full-width rather than sitting side by side as a pair of 70px
+ * buttons, and every identifier is allowed to break rather than widen the panel;
+ * Mere's touch density sizes the controls and the text.
  *
  * Author: John Grimes
  */
@@ -190,9 +190,7 @@ function InteractionShell({
     return (
       <CentredShell title="This request cannot continue">
         <ErrorAlert message={describeError(fatal)} />
-        <p className="text-base-content/70 text-sm max-sm:text-base">
-          Close this window and start again from the app.
-        </p>
+        <p>Close this window and start again from the app.</p>
       </CentredShell>
     );
   }
@@ -228,16 +226,13 @@ function FederationPrompt({
 }: Readonly<{ route: InteractionRoute; name: string | null }>) {
   const target = `${issuerBase(route.tenant, route.endpoint)}/federation/start?session=${encodeURIComponent(route.session)}`;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="mere-stack">
       <InfoAlert>
         This endpoint signs you in through
         {name === null ? " another identity provider" : ` ${name}`}.
       </InfoAlert>
-      <div>
-        <a
-          className="btn btn-primary max-sm:min-h-11 max-sm:w-full"
-          href={target}
-        >
+      <div className="signet-actions">
+        <a className="mere-btn mere-btn-primary" href={target}>
           {name === null ? "Continue to sign in" : `Continue with ${name}`}
         </a>
       </div>
@@ -285,16 +280,16 @@ function LocalSignIn({ route, local, children }: Readonly<LocalSignInProps>) {
           passkeyLogin.mutate();
         }}
       />
-      <p className="text-center text-sm max-sm:text-base">
+      <div>
         <a
-          className="link link-hover inline-flex items-center max-sm:min-h-11"
+          className="mere-btn mere-btn-quiet"
           href={`${issuerBase(route.tenant, route.endpoint)}/manage`}
           target="_blank"
           rel="noopener noreferrer"
         >
           Manage your account
         </a>
-      </p>
+      </div>
     </>
   );
 }
@@ -330,7 +325,7 @@ export function LoginPage() {
       ) : (
         <LocalSignIn route={route} local={state?.authMode === "local"}>
           <form
-            className="flex flex-col gap-3"
+            className="mere-form"
             onSubmit={(event) => {
               event.preventDefault();
               advance.mutate({
@@ -373,11 +368,10 @@ export function LoginPage() {
             advance.mutate({ kind: "login", credentials: { personaId } });
           }}
         >
-          <div className="border-base-300 border-t pt-3">
-            <p className="mb-1 text-sm font-medium max-sm:text-base">
-              Or continue as
-            </p>
-            <p className="text-base-content/60 mb-2 text-xs max-sm:text-base">
+          <hr />
+          <div className="signet-heading">
+            <h2 className="mere-panel-title">Or continue as</h2>
+            <p className="signet-lede">
               These are demonstration accounts. This endpoint is not marked
               production, so they need no password.
             </p>
@@ -435,33 +429,38 @@ export function PickerPage() {
       )}
 
       {state?.allowsFreeContextSelection === true ? (
-        <form
-          className="border-base-300 flex flex-col gap-3 border-t pt-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            advance.mutate({
-              kind: "context",
-              chosen: withoutBlanks({ patient, encounter }),
-            });
-          }}
-        >
-          <TextField
-            label="Patient identifier"
-            value={patient}
-            onChange={setPatient}
-            hint="This endpoint is not marked production, so any identifier may be entered."
-          />
-          {state.requirements.encounter ? (
+        <>
+          <hr />
+          <form
+            className="mere-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              advance.mutate({
+                kind: "context",
+                chosen: withoutBlanks({ patient, encounter }),
+              });
+            }}
+          >
             <TextField
-              label="Encounter identifier"
-              value={encounter}
-              onChange={setEncounter}
+              label="Patient identifier"
+              value={patient}
+              onChange={setPatient}
+              hint="This endpoint is not marked production, so any identifier may be entered."
+              autoComplete="off"
             />
-          ) : null}
-          <div>
-            <SubmitButton pending={advance.isPending}>Continue</SubmitButton>
-          </div>
-        </form>
+            {state.requirements.encounter ? (
+              <TextField
+                label="Encounter identifier"
+                value={encounter}
+                onChange={setEncounter}
+                autoComplete="off"
+              />
+            ) : null}
+            <div>
+              <SubmitButton pending={advance.isPending}>Continue</SubmitButton>
+            </div>
+          </form>
+        </>
       ) : null}
 
       {state !== undefined &&
@@ -513,38 +512,20 @@ export function ConsentPage() {
       )}
 
       {patient === undefined ? null : (
-        <p className="text-base-content/70 text-sm break-words max-sm:text-base">
-          For the record{" "}
-          <code className="bg-base-200 rounded-field px-1 font-mono text-xs break-words">
-            {patient}
-          </code>
-          .
+        <p className="signet-wrap">
+          For the record <code>{patient}</code>.
         </p>
       )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="signet-scopes">
         {scopes.map((described) => (
-          <li
-            key={described.scope}
-            className="flex items-start gap-2 text-sm max-sm:text-base"
-          >
-            {/* The marker centres on the first line of the description, so it
-                moves down with the taller text below `sm`. */}
-            <ScopeMarker
-              writes={described.writes}
-              className="mt-0.5 max-sm:mt-1.5"
-            />
-            <span className="min-w-0">
-              {described.description}
-              {/*
-                The technical scope sits beside the sentence on a desktop and on
-                its own line below `sm`, as the wireframe has it. Breaking it
-                mid-word instead would split `launch/patient` across two lines,
-                which is harder to read than the line it costs.
-              */}
-              <code className="text-base-content/50 ml-2 font-mono text-xs break-words max-sm:ml-0 max-sm:block">
-                {described.scope}
-              </code>
+          <li key={described.scope} className="signet-scope">
+            <ScopeMarker writes={described.writes} />
+            {/* The technical scope sits beside the sentence on a desktop and on
+                its own line below 48rem, as the wireframe has it. */}
+            <span className="signet-scope-text">
+              <span>{described.description}</span>
+              <code className="signet-scope-code">{described.scope}</code>
             </span>
           </li>
         ))}
@@ -559,15 +540,15 @@ export function ConsentPage() {
       ) : null}
 
       {/*
-        The two decisions stack full-width below `sm`. Side by side they are 71px
-        and 69px wide on a 360px viewport - under the 44px minimum in height and
-        small enough that a thumb aimed at "Allow" can land on "Deny", which is
-        the one misfire on this screen that matters.
+        The two decisions stack full-width below 48rem. Side by side they are
+        about 70px wide on a 360px viewport - small enough that a thumb aimed at
+        "Allow" can land on "Deny", which is the one misfire on this screen that
+        matters.
       */}
-      <div className="flex gap-2 max-sm:flex-col">
+      <div className="signet-actions">
         <button
           type="button"
-          className="btn btn-primary max-sm:min-h-11 max-sm:w-full"
+          className="mere-btn mere-btn-primary"
           disabled={advance.isPending}
           onClick={() => {
             advance.mutate({ kind: "consent", approve: true });
@@ -577,7 +558,7 @@ export function ConsentPage() {
         </button>
         <button
           type="button"
-          className="btn btn-ghost max-sm:min-h-11 max-sm:w-full"
+          className="mere-btn mere-btn-quiet"
           disabled={advance.isPending}
           onClick={() => {
             advance.mutate({ kind: "consent", approve: false });
@@ -594,7 +575,7 @@ export function ConsentPage() {
 function MissingSession() {
   return (
     <CentredShell title="Nothing to authorize">
-      <p className="text-base-content/70 text-sm max-sm:text-base">
+      <p>
         This page is opened by an app as part of signing in. Start from the app
         rather than from here.
       </p>

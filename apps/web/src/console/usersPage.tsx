@@ -70,16 +70,9 @@ export function UsersPage() {
       key: "user",
       header: "User",
       cell: (user) => (
-        <div>
-          <Link
-            className="link link-hover font-medium"
-            to={endUserRoute(tenant, user.id)}
-          >
-            {user.displayName}
-          </Link>
-          <div className="text-base-content/60 font-mono text-xs">
-            {user.username}
-          </div>
+        <div className="signet-cell">
+          <Link to={endUserRoute(tenant, user.id)}>{user.displayName}</Link>
+          <code className="mere-hint">{user.username}</code>
         </div>
       ),
     },
@@ -102,7 +95,7 @@ export function UsersPage() {
         user.disabledAt === null ? (
           <StatusBadge tone="success">enabled</StatusBadge>
         ) : (
-          <span className="text-xs" title={formatInstant(user.disabledAt)}>
+          <span title={formatInstant(user.disabledAt)}>
             <StatusBadge tone="warning">disabled</StatusBadge>
           </span>
         ),
@@ -118,7 +111,9 @@ export function UsersPage() {
           mayWrite ? (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              // The form below has its own primary button, so while it is open
+              // this one becomes the secondary "Cancel" it then is.
+              className={adding ? "mere-btn" : "mere-btn mere-btn-primary"}
               onClick={() => {
                 setAdding((open) => !open);
               }}
@@ -137,25 +132,18 @@ export function UsersPage() {
         />
       ) : null}
 
-      <Panel
-        description={
-          users.data === undefined
-            ? undefined
-            : countOf(users.data.length, "user")
-        }
-      >
-        {users.isPending ? <Loading /> : null}
-        {users.isError ? (
-          <ErrorAlert message={describeError(users.error)} />
-        ) : null}
-        {users.data === undefined ? null : (
+      {users.isPending ? <Loading /> : null}
+      {users.isError ? (
+        <ErrorAlert message={describeError(users.error)} />
+      ) : null}
+      {users.data === undefined ? null : (
+        <>
           <DataTable
+            label="Users"
             columns={columns}
             rows={users.data}
             rowKey={(user) => user.id}
-            rowClassName={(user) =>
-              user.disabledAt === null ? undefined : "opacity-60"
-            }
+            inactive={(user) => user.disabledAt !== null}
             empty={
               <EmptyState
                 title="No users"
@@ -163,8 +151,11 @@ export function UsersPage() {
               />
             }
           />
-        )}
-      </Panel>
+          {users.data.length === 0 ? null : (
+            <p className="mere-hint">{countOf(users.data.length, "user")}</p>
+          )}
+        </>
+      )}
     </>
   );
 }
@@ -175,7 +166,7 @@ function AccountKind({ user }: Readonly<{ readonly user: EndUserView }>) {
     return <StatusBadge tone="info">persona</StatusBadge>;
   }
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="mere-row">
       <StatusBadge tone="neutral">local account</StatusBadge>
       {user.hasPassword ? null : (
         <StatusBadge tone="warning">no password</StatusBadge>
@@ -215,7 +206,7 @@ function EndUserForm({
       description="The account is created with access to no endpoint. You are taken to its page next, to give it access."
     >
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           create.mutate(

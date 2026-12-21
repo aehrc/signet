@@ -15,6 +15,8 @@
  * Author: John Grimes
  */
 
+import { useId } from "react";
+
 import { PatternField } from "./patternField.js";
 import { withFields } from "./rules.js";
 import { CheckboxField, ListField, SelectField } from "../components/fields.js";
@@ -42,6 +44,8 @@ export function GrantRuleFields({
   disabled,
   onChange,
 }: Readonly<GrantRuleFieldsProps>) {
+  const contextHintId = useId();
+
   /** Applies a patch, dropping keys whose value became nothing. */
   const patch = (changes: Readonly<Record<string, unknown>>) => {
     onChange(withFields(rule, changes) as ScopeGrantRule);
@@ -88,19 +92,19 @@ export function GrantRuleFields({
             }}
           />
 
-          <fieldset className="fieldset min-w-0">
-            <legend className="fieldset-legend text-sm max-sm:text-base">
-              Requires launch context
-            </legend>
-            <div className="flex flex-wrap gap-3">
+          <fieldset className="mere-field" aria-describedby={contextHintId}>
+            <legend className="mere-label">Requires launch context</legend>
+            <p className="mere-hint" id={contextHintId}>
+              Granting a patient-context scope with no patient resolved would
+              hand the app a token whose meaning depends on what the FHIR server
+              infers.
+            </p>
+            <div className="signet-check-row">
               {CONTEXT_REQUIREMENTS.map((key) => (
-                <label
-                  key={key}
-                  className="flex cursor-pointer items-center gap-1 text-sm max-sm:min-h-11 max-sm:text-base"
-                >
+                <label key={key} className="mere-check">
                   <input
                     type="checkbox"
-                    className="checkbox checkbox-xs"
+                    className="mere-checkbox"
                     disabled={disabled}
                     checked={(rule.requireContext ?? []).includes(key)}
                     onChange={(event) => {
@@ -113,20 +117,15 @@ export function GrantRuleFields({
                       });
                     }}
                   />
-                  <code className="font-mono">{key}</code>
+                  <code>{key}</code>
                 </label>
               ))}
             </div>
-            <p className="label whitespace-normal text-xs max-sm:text-base">
-              Granting a patient-context scope with no patient resolved would
-              hand the app a token whose meaning depends on what the FHIR server
-              infers.
-            </p>
           </fieldset>
         </>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="signet-field-pair">
         <ListField
           label="Only for these grant types"
           value={formatList(rule.grantTypes)}

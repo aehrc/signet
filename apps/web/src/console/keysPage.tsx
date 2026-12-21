@@ -52,9 +52,9 @@ export function KeysPage() {
       key: "kid",
       header: "Key",
       cell: (key) => (
-        <div>
-          <code className="font-mono text-xs">{key.kid}</code>
-          <div className="text-base-content/60 text-xs">{key.algorithm}</div>
+        <div className="signet-name-cell">
+          <code>{key.kid}</code>
+          <span className="mere-hint">{key.algorithm}</span>
         </div>
       ),
     },
@@ -68,25 +68,21 @@ export function KeysPage() {
     {
       key: "created",
       header: "Created",
-      cell: (key) => (
-        <span className="text-xs">{formatInstant(key.createdAt)}</span>
-      ),
+      cell: (key) => formatInstant(key.createdAt),
     },
     {
       key: "activated",
       header: "Activated",
-      cell: (key) => (
-        <span className="text-xs">{formatInstant(key.activatedAt)}</span>
-      ),
+      cell: (key) => formatInstant(key.activatedAt),
     },
     {
       key: "actions",
-      header: "",
+      header: <span className="mere-visually-hidden">Actions</span>,
       cell: (key) =>
         mayRotate && key.status !== "retired" ? (
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
+            className="mere-btn mere-btn-sm"
             disabled={act.isPending}
             onClick={() => {
               if (
@@ -116,7 +112,7 @@ export function KeysPage() {
             <>
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className="mere-btn"
                 disabled={act.isPending}
                 onClick={() => {
                   act.mutate({ kind: "generate", algorithm: "ES384" });
@@ -126,7 +122,7 @@ export function KeysPage() {
               </button>
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className="mere-btn"
                 disabled={act.isPending}
                 onClick={() => {
                   act.mutate({ kind: "generate", algorithm: "RS384" });
@@ -136,7 +132,7 @@ export function KeysPage() {
               </button>
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="mere-btn mere-btn-primary"
                 disabled={act.isPending || !hasNext}
                 onClick={() => {
                   act.mutate({ kind: "promote" });
@@ -149,46 +145,35 @@ export function KeysPage() {
         }
       />
 
-      {act.isError ? (
-        <div className="mb-6">
-          <ErrorAlert message={describeError(act.error)} />
-        </div>
-      ) : null}
+      {act.isError ? <ErrorAlert message={describeError(act.error)} /> : null}
 
       {hasNext ? (
-        <div className="mb-6">
-          <InfoAlert>
-            A next key is published and signing nothing. Give relying parties
-            long enough to have fetched the JWKS - a few minutes is usually
-            plenty - then promote it. Tokens signed by the outgoing key stay
-            verifiable until they expire, which for this endpoint is{" "}
-            {formatDuration(endpoint.accessTokenTtl)}.
-          </InfoAlert>
-        </div>
+        <InfoAlert>
+          A next key is published and signing nothing. Give relying parties long
+          enough to have fetched the JWKS - a few minutes is usually plenty -
+          then promote it. Tokens signed by the outgoing key stay verifiable
+          until they expire, which for this endpoint is{" "}
+          {formatDuration(endpoint.accessTokenTtl)}.
+        </InfoAlert>
       ) : null}
 
-      <Panel>
-        {keys.isPending ? <Loading /> : null}
-        {keys.isError ? (
-          <ErrorAlert message={describeError(keys.error)} />
-        ) : null}
-        {keys.data === undefined ? null : (
-          <DataTable
-            columns={columns}
-            rows={keys.data}
-            rowKey={(key) => key.kid}
-            rowClassName={(key) =>
-              key.status === "retired" ? "opacity-60" : undefined
-            }
-            empty={
-              <EmptyState
-                title="No keys"
-                description="This endpoint cannot issue tokens without an active signing key. Generate one and promote it."
-              />
-            }
-          />
-        )}
-      </Panel>
+      {keys.isPending ? <Loading /> : null}
+      {keys.isError ? <ErrorAlert message={describeError(keys.error)} /> : null}
+      {keys.data === undefined ? null : (
+        <DataTable
+          label="Signing keys"
+          columns={columns}
+          rows={keys.data}
+          rowKey={(key) => key.kid}
+          inactive={(key) => key.status === "retired"}
+          empty={
+            <EmptyState
+              title="No keys"
+              description="This endpoint cannot issue tokens without an active signing key. Generate one and promote it."
+            />
+          }
+        />
+      )}
 
       <Panel
         title="Published key set"

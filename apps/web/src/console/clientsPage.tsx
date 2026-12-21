@@ -45,7 +45,7 @@ import {
   defaultClientScopes,
 } from "../formatting/endpointKind.js";
 import { toneForStatus } from "../formatting/status.js";
-import { clientTypeLabel, countOf } from "../formatting/values.js";
+import { clientTypeLabel } from "../formatting/values.js";
 import { formatList, parseList, parseScopeList } from "../forms/lists.js";
 
 import type { ClientView } from "../api/types.js";
@@ -65,16 +65,11 @@ export function ClientsPage() {
       key: "name",
       header: "Client",
       cell: (client) => (
-        <div>
-          <Link
-            className="link link-hover font-medium"
-            to={clientRoute(tenant, endpointSlug, client.clientId)}
-          >
+        <div className="signet-name-cell">
+          <Link to={clientRoute(tenant, endpointSlug, client.clientId)}>
             {client.name}
           </Link>
-          <div className="text-base-content/60 font-mono text-xs">
-            {client.clientId}
-          </div>
+          <span className="mere-hint signet-mono">{client.clientId}</span>
         </div>
       ),
     },
@@ -82,11 +77,11 @@ export function ClientsPage() {
       key: "type",
       header: "Authentication",
       cell: (client) => (
-        <div className="text-xs">
-          <div>{clientTypeLabel(client.clientType)}</div>
+        <div className="signet-name-cell">
+          <span>{clientTypeLabel(client.clientType)}</span>
           {client.clientType === "confidential-symmetric" &&
           !client.hasSecret ? (
-            <span className="text-warning">no secret set</span>
+            <span className="signet-warning">no secret set</span>
           ) : null}
         </div>
       ),
@@ -116,7 +111,7 @@ export function ClientsPage() {
           mayRegister ? (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="mere-btn mere-btn-primary"
               onClick={() => {
                 setRegistering((open) => !open);
                 setSecret(undefined);
@@ -129,9 +124,7 @@ export function ClientsPage() {
       />
 
       {secret === undefined ? null : (
-        <div className="mb-6">
-          <ShownOnce title="Client secret" value={secret} />
-        </div>
+        <ShownOnce title="Client secret" value={secret} />
       )}
 
       {registering ? (
@@ -155,34 +148,25 @@ export function ClientsPage() {
         />
       ) : null}
 
-      <Panel
-        description={
-          clients.data === undefined
-            ? undefined
-            : countOf(clients.data.length, "client")
-        }
-      >
-        {clients.isPending ? <Loading /> : null}
-        {clients.isError ? (
-          <ErrorAlert message={describeError(clients.error)} />
-        ) : null}
-        {clients.data === undefined ? null : (
-          <DataTable
-            columns={columns}
-            rows={clients.data}
-            rowKey={(client) => client.clientId}
-            rowClassName={(client) =>
-              client.status === "active" ? undefined : "opacity-60"
-            }
-            empty={
-              <EmptyState
-                title="No clients registered"
-                description="Register an app here, or let developers request one from the portal at this endpoint's /apps page and approve it under Requests."
-              />
-            }
-          />
-        )}
-      </Panel>
+      {clients.isPending ? <Loading /> : null}
+      {clients.isError ? (
+        <ErrorAlert message={describeError(clients.error)} />
+      ) : null}
+      {clients.data === undefined ? null : (
+        <DataTable
+          label="Clients"
+          columns={columns}
+          rows={clients.data}
+          rowKey={(client) => client.clientId}
+          inactive={(client) => client.status !== "active"}
+          empty={
+            <EmptyState
+              title="No clients registered"
+              description="Register an app here, or let developers request one from the portal at this endpoint's /apps page and approve it under Requests."
+            />
+          }
+        />
+      )}
     </>
   );
 }
@@ -249,7 +233,7 @@ function ClientForm({
     return (
       <Panel title="Register client">
         <ErrorAlert message="This endpoint allows no client types">
-          <p className="text-sm max-sm:text-base">
+          <p>
             Enable at least one client type under the endpoint&apos;s
             capabilities first.
           </p>
@@ -261,7 +245,7 @@ function ClientForm({
   return (
     <Panel title="Register client">
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
 
@@ -370,10 +354,8 @@ function ClientForm({
           />
         )}
 
-        <fieldset className="border-base-300 rounded-box border p-3">
-          <legend className="px-1 text-sm max-sm:text-base font-medium">
-            Grants
-          </legend>
+        <fieldset className="mere-field">
+          <legend className="mere-label">Grants</legend>
           <CheckboxField
             label="Authorization code"
             checked={grantCode}

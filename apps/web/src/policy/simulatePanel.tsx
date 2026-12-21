@@ -24,10 +24,11 @@
  * Author: John Grimes
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { policiesDiffer } from "./document.js";
 import { scopeText } from "./scopeText.js";
+import { WarningAlert } from "./warningAlert.js";
 import { describeError } from "../api/errors.js";
 import { useClients, useEndpointUsers, useSimulate } from "../api/queries.js";
 import { SelectField, TextField } from "../components/fields.js";
@@ -92,134 +93,132 @@ export function SimulatePanel({
       title="Simulate"
       description="Runs the document above through the same evaluation the token endpoint uses, and shows the token it would produce."
     >
-      <div className="flex flex-col gap-3">
-        <SelectField
-          label="As this client"
-          value={chosenClient ?? ""}
-          options={(clients.data ?? []).map((client) => ({
-            value: client.clientId,
-            label: `${client.name} (${client.clientType})`,
-          }))}
-          onChange={setClientId}
-          hint={
-            clients.data?.length === 0
-              ? "Register a client on this endpoint first: a simulation needs one to evaluate against."
-              : undefined
-          }
-        />
+      <SelectField
+        label="As this client"
+        value={chosenClient ?? ""}
+        options={(clients.data ?? []).map((client) => ({
+          value: client.clientId,
+          label: `${client.name} (${client.clientType})`,
+        }))}
+        onChange={setClientId}
+        hint={
+          clients.data?.length === 0
+            ? "Register a client on this endpoint first: a simulation needs one to evaluate against."
+            : undefined
+        }
+      />
 
+      <SelectField
+        label="Grant"
+        value={grantType}
+        options={[
+          { value: "authorization_code", label: "Authorization code" },
+          {
+            value: "client_credentials",
+            label: "Client credentials (no user)",
+          },
+          { value: "refresh_token", label: "Refresh token" },
+        ]}
+        onChange={setGrantType}
+      />
+
+      {isBackend ? null : (
         <SelectField
-          label="Grant"
-          value={grantType}
+          label="As this user"
+          value={endUserId}
           options={[
-            { value: "authorization_code", label: "Authorization code" },
-            {
-              value: "client_credentials",
-              label: "Client credentials (no user)",
-            },
-            { value: "refresh_token", label: "Refresh token" },
+            { value: "", label: "No user" },
+            ...(users.data ?? []).map((user) => ({
+              value: user.id,
+              label: `${user.displayName} (${user.username})`,
+            })),
           ]}
-          onChange={setGrantType}
+          onChange={setEndUserId}
         />
+      )}
 
-        {isBackend ? null : (
-          <SelectField
-            label="As this user"
-            value={endUserId}
-            options={[
-              { value: "", label: "No user" },
-              ...(users.data ?? []).map((user) => ({
-                value: user.id,
-                label: `${user.displayName} (${user.username})`,
-              })),
-            ]}
-            onChange={setEndUserId}
+      <TextField
+        label="Requested scopes"
+        value={scopes}
+        onChange={setScopes}
+        hint="Space-separated, as an app would send them. Include scopes you expect to be refused: the refusals and their reasons are shown."
+      />
+
+      {hasContext ? (
+        <div className="signet-field-pair">
+          <TextField
+            label="Patient in context"
+            value={patient}
+            onChange={setPatient}
           />
-        )}
-
-        <TextField
-          label="Requested scopes"
-          value={scopes}
-          onChange={setScopes}
-          hint="Space-separated, as an app would send them. Include scopes you expect to be refused: the refusals and their reasons are shown."
-        />
-
-        {hasContext ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <TextField
-              label="Patient in context"
-              value={patient}
-              onChange={setPatient}
-            />
-            <TextField
-              label="Encounter in context"
-              value={encounter}
-              onChange={setEncounter}
-            />
-          </div>
-        ) : null}
-
-        <div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={
-              simulate.isPending ||
-              chosenClient === undefined ||
-              document === undefined
-            }
-            onClick={() => {
-              if (chosenClient === undefined) {
-                return;
-              }
-              setSimulated(document);
-              simulate.mutate({
-                clientId: chosenClient,
-                requestedScopes: scopes,
-                grantType,
-                ...(document === undefined ? {} : { document }),
-                ...(isBackend || endUserId === "" ? {} : { endUserId }),
-                context: {
-                  ...(!hasContext || patient.trim().length === 0
-                    ? {}
-                    : { patient: patient.trim() }),
-                  ...(!hasContext || encounter.trim().length === 0
-                    ? {}
-                    : { encounter: encounter.trim() }),
-                },
-              });
-            }}
-          >
-            Simulate
-          </button>
-          {document === undefined ? (
-            <p className="text-warning mt-2 text-xs max-sm:text-base">
-              The document has a problem, so there is nothing valid to simulate.
-            </p>
-          ) : null}
+          <TextField
+            label="Encounter in context"
+            value={encounter}
+            onChange={setEncounter}
+          />
         </div>
+      ) : null}
 
-        {simulate.isError ? (
-          <ErrorAlert message={describeError(simulate.error)} />
-        ) : null}
-
-        {simulate.data === undefined ? null : (
-          <>
-            {stale ? (
-              <p
-                className="text-warning text-xs max-sm:text-base"
-                role="status"
-              >
-                The document has changed since this result. Simulate again to
-                see the current draft.
-              </p>
-            ) : null}
-            <div className={stale ? "opacity-60" : ""}>
-              <SimulationResult result={simulate.data} />
-            </div>
-          </>
-        )}
+      <div className="mere-row">
+        <button
+          type="button"
+          className="mere-btn"
+          aria-busy={simulate.isPending}
+          disabled={
+            simulate.isPending ||
+            chosenClient === undefined ||
+            document === undefined
+          }
+          onClick={() => {
+            if (chosenClient === undefined) {
+              return;
+            }
+            setSimulated(document);
+            simulate.mutate({
+              clientId: chosenClient,
+              requestedScopes: scopes,
+              grantType,
+              ...(document === undefined ? {} : { document }),
+              ...(isBackend || endUserId === "" ? {} : { endUserId }),
+              context: {
+                ...(!hasContext || patient.trim().length === 0
+                  ? {}
+                  : { patient: patient.trim() }),
+                ...(!hasContext || encounter.trim().length === 0
+                  ? {}
+                  : { encounter: encounter.trim() }),
+              },
+            });
+          }}
+        >
+          Simulate
+        </button>
       </div>
+      {document === undefined ? (
+        <WarningAlert>
+          The document has a problem, so there is nothing valid to simulate.
+        </WarningAlert>
+      ) : null}
+
+      {simulate.isError ? (
+        <ErrorAlert message={describeError(simulate.error)} />
+      ) : null}
+
+      {simulate.data === undefined ? null : (
+        <>
+          {stale ? (
+            <WarningAlert>
+              The document has changed since this result. Simulate again to see
+              the current draft.
+            </WarningAlert>
+          ) : null}
+          {/* Muted while stale, alongside the alert above. Not faded: opacity
+              would take the claims below the contrast text needs. */}
+          <div className={stale ? "mere-stack signet-muted" : "mere-stack"}>
+            <SimulationResult result={simulate.data} />
+          </div>
+        </>
+      )}
     </Panel>
   );
 }
@@ -231,33 +230,30 @@ function SimulationResult({
   readonly result: NonNullable<ReturnType<typeof useSimulate>["data"]>;
 }>) {
   return (
-    <div className="border-base-300 flex flex-col gap-3 border-t pt-3">
+    <>
+      <hr />
       {result.defaultScopesApplied ? (
-        <p className="text-base-content/70 text-xs max-sm:text-base">
+        <p className="signet-muted">
           No scope was given, so this client&apos;s default scopes were
           simulated.
         </p>
       ) : null}
-      <div>
-        <p className="mb-1 text-sm max-sm:text-base font-medium">Granted</p>
+      <div className="signet-result-group">
+        <p className="signet-subhead">Granted</p>
         <Chips
           values={result.scope.length === 0 ? [] : result.scope.split(" ")}
         />
       </div>
 
       {result.denied.length === 0 ? null : (
-        <div>
-          <p className="mb-1 text-sm max-sm:text-base font-medium">Refused</p>
-          <ul className="flex flex-col gap-1">
+        <div className="signet-result-group">
+          <p className="signet-subhead">Refused</p>
+          <ul className="signet-plain-list">
             {result.denied.map((entry, index) => (
-              <li key={String(index)} className="text-xs max-sm:text-base">
-                <code className="font-mono">{scopeText(entry.scope)}</code> -{" "}
-                {entry.reason}
+              <li key={String(index)}>
+                <code>{scopeText(entry.scope)}</code> - {entry.reason}
                 {entry.ruleId === undefined ? null : (
-                  <span className="text-base-content/60">
-                    {" "}
-                    (by {entry.ruleId})
-                  </span>
+                  <span className="signet-muted"> (by {entry.ruleId})</span>
                 )}
               </li>
             ))}
@@ -266,14 +262,13 @@ function SimulationResult({
       )}
 
       {result.narrowed.length === 0 ? null : (
-        <div>
-          <p className="mb-1 text-sm max-sm:text-base font-medium">Narrowed</p>
-          <ul className="flex flex-col gap-1">
+        <div className="signet-result-group">
+          <p className="signet-subhead">Narrowed</p>
+          <ul className="signet-plain-list">
             {result.narrowed.map((entry, index) => (
-              <li key={String(index)} className="text-xs max-sm:text-base">
-                <code className="font-mono">{scopeText(entry.requested)}</code>{" "}
-                became{" "}
-                <code className="font-mono">{scopeText(entry.granted)}</code>
+              <li key={String(index)}>
+                <code>{scopeText(entry.requested)}</code> became{" "}
+                <code>{scopeText(entry.granted)}</code>
               </li>
             ))}
           </ul>
@@ -281,21 +276,19 @@ function SimulationResult({
       )}
 
       {result.rejectedScopes.length === 0 ? null : (
-        <div>
-          <p className="mb-1 text-sm max-sm:text-base font-medium">
-            Not valid SMART scopes
-          </p>
-          <ul className="flex flex-col gap-1">
+        <div className="signet-result-group">
+          <p className="signet-subhead">Not valid SMART scopes</p>
+          <ul className="signet-plain-list">
             {result.rejectedScopes.map((entry) => (
-              <li key={entry.raw} className="text-xs max-sm:text-base">
-                <code className="font-mono">{entry.raw}</code> - {entry.message}
+              <li key={entry.raw}>
+                <code>{entry.raw}</code> - {entry.message}
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="mere-row">
         <StatusBadge tone="info">
           {formatDuration(result.accessTokenTtl)}
         </StatusBadge>
@@ -307,7 +300,7 @@ function SimulationResult({
           <StatusBadge tone="neutral">no refresh token</StatusBadge>
         )}
         {result.simulatedVersion === null ? null : (
-          <span className="text-base-content/60">
+          <span className="mere-hint">
             using published version {String(result.simulatedVersion)}
           </span>
         )}
@@ -315,7 +308,7 @@ function SimulationResult({
 
       <ClaimsBlock title="Access token" claims={result.accessTokenClaims} />
       {result.idTokenClaims === null ? (
-        <p className="text-base-content/60 text-xs max-sm:text-base">
+        <p className="signet-muted">
           No ID token: that needs the openid scope granted, a signed-in user,
           and an endpoint configured for OpenID Connect.
         </p>
@@ -328,7 +321,7 @@ function SimulationResult({
           claims={result.responseParameters}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -340,10 +333,22 @@ function ClaimsBlock({
   readonly title: string;
   readonly claims: Readonly<Record<string, unknown>>;
 }>) {
+  const titleId = useId();
+
   return (
-    <div>
-      <p className="mb-1 text-sm max-sm:text-base font-medium">{title}</p>
-      <pre className="bg-base-200 rounded-box overflow-x-auto p-3 font-mono text-xs">
+    <div className="signet-result-group">
+      <p className="signet-subhead" id={titleId}>
+        {title}
+      </p>
+      {/* A region that can be focused, so a payload wider than the panel can be
+          scrolled from the keyboard as well as with a pointer. */}
+      <pre
+        className="signet-code-block"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        role="region"
+        aria-labelledby={titleId}
+      >
         {JSON.stringify(claims, undefined, 2)}
       </pre>
     </div>

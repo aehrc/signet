@@ -127,20 +127,17 @@ function EndpointAccessRow({
   const label = `Access to ${endpoint.name}`;
 
   return (
-    <section
-      aria-label={label}
-      className="border-base-300 rounded-box flex flex-col gap-3 border p-4"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-medium break-words">{endpoint.name}</h3>
-          <div className="text-base-content/60 flex flex-wrap items-center gap-2 text-xs max-sm:text-sm">
-            <code className="font-mono">{endpoint.slug}</code>
+    <section aria-label={label} className="signet-access-row">
+      <div className="signet-access-head">
+        <div className="signet-heading">
+          <h3>{endpoint.name}</h3>
+          <p className="mere-hint signet-meta">
+            <code>{endpoint.slug}</code>
             <span>{endpointKindLabel(endpoint.kind)}</span>
             <span>signs in with {endpoint.authMode}</span>
-          </div>
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mere-row">
           {access === undefined ? (
             <StatusBadge tone="neutral">no access</StatusBadge>
           ) : (
@@ -151,24 +148,23 @@ function EndpointAccessRow({
           {mayWrite && access === undefined ? (
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="mere-btn"
               disabled={grant.isPending}
+              aria-busy={grant.isPending ? true : undefined}
               onClick={() => {
                 revoke.reset();
                 grant.mutate({ endpoint: endpoint.slug, body: {} });
               }}
             >
-              {grant.isPending ? (
-                <span className="loading loading-spinner loading-xs" />
-              ) : null}
               Give access
             </button>
           ) : null}
           {mayWrite && access !== undefined ? (
             <button
               type="button"
-              className="btn btn-outline btn-error btn-sm"
+              className="mere-btn mere-btn-danger"
               disabled={revoke.isPending}
+              aria-busy={revoke.isPending ? true : undefined}
               onClick={() => {
                 // A native confirm, as for every other destructive action in the
                 // console: the browser's own dialogue cannot be dismissed by a
@@ -183,9 +179,6 @@ function EndpointAccessRow({
                 }
               }}
             >
-              {revoke.isPending ? (
-                <span className="loading loading-spinner loading-xs" />
-              ) : null}
               Withdraw access
             </button>
           ) : null}
@@ -276,7 +269,7 @@ function SmartAccessForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="mere-form"
       aria-label={`Identity on ${endpoint.name}`}
       onSubmit={(event) => {
         event.preventDefault();

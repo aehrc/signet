@@ -12,22 +12,19 @@
     "test": "bun test src/ --timeout 120000"
   },
   "dependencies": {
-    "@primer/octicons-react": "^19.33.0",
     "@signet/contracts": "workspace:*",
     "@signet/core": "workspace:*",
     "@simplewebauthn/browser": "^13.3.0",
     "@tanstack/react-query": "^5.101.4",
+    "lucide-react": "1.94.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^8.5.3"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
-    "daisyui": "^5.7.14",
-    "tailwindcss": "^4.3.3",
     "vite": "^8.2.0"
   }
 }

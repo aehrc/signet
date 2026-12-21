@@ -21,9 +21,9 @@
  * Author: John Grimes
  */
 
-import { TrashIcon } from "@primer/octicons-react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { useMutation } from "@tanstack/react-query";
+import { TrashIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -33,12 +33,14 @@ import {
 } from "./wording.js";
 import { describeError } from "../api/errors.js";
 import { SubmitButton, TextField } from "../components/fields.js";
+import { IconButton } from "../components/iconButton.js";
 import {
   EmptyState,
   ErrorAlert,
   InfoAlert,
   Loading,
 } from "../components/layout.js";
+import { DataTable } from "../components/table.js";
 import { formatInstant } from "../formatting/values.js";
 
 import type {
@@ -46,6 +48,7 @@ import type {
   PasskeyRemoval,
   PasskeyView,
 } from "../api/types.js";
+import type { Column } from "../components/table.js";
 import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/browser";
 
 /** The requests a passkey manager makes, which is all that differs between surfaces. */
@@ -96,7 +99,7 @@ export function PasskeyManager({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mere-stack">
       {notice === undefined ? null : <InfoAlert>{notice}</InfoAlert>}
 
       {mode.kind === "register" ? (
@@ -153,11 +156,29 @@ interface PasskeyTableProps {
   readonly disabled?: boolean | undefined;
 }
 
+/** The columns every passkey table has, whether or not it offers removal. */
+const PASSKEY_COLUMNS: readonly Column<PasskeyView>[] = [
+  { key: "name", header: "Name", cell: (passkey) => passkey.name },
+  {
+    key: "created",
+    header: "Created",
+    cell: (passkey) => formatInstant(passkey.createdAt),
+  },
+  {
+    key: "lastUsed",
+    header: "Last used",
+    cell: (passkey) => formatInstant(passkey.lastUsedAt),
+  },
+];
+
 /**
  * The passkeys as a table: name, created, last used.
  *
  * Also what the console's user page shows of an end user's passkeys, where an
- * administrator may remove one but never register one.
+ * administrator may remove one but never register one. Its callers show their own
+ * empty state, so an empty list renders nothing here.
+ *
+ * @returns A Mere table of the passkeys.
  */
 export function PasskeyTable({
   passkeys,
@@ -165,46 +186,33 @@ export function PasskeyTable({
   disabled,
 }: Readonly<PasskeyTableProps>) {
   return (
-    <div className="overflow-x-auto">
-      <table className="table table-sm">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Created</th>
-            <th>Last used</th>
-            {onRemove === undefined ? null : <th />}
-          </tr>
-        </thead>
-        <tbody>
-          {passkeys.map((passkey) => (
-            <tr key={passkey.id}>
-              <td className="break-words">{passkey.name}</td>
-              <td>{formatInstant(passkey.createdAt)}</td>
-              <td>{formatInstant(passkey.lastUsedAt)}</td>
-              {onRemove === undefined ? null : (
-                <td className="text-right">
-                  {/* An icon and nothing else, so it is given a width as well as
-                      a height below `sm`: a button with no text is as wide as
-                      its padding. */}
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs text-error tooltip max-sm:min-h-11 max-sm:min-w-11"
-                    data-tip="Remove"
-                    aria-label={`Remove ${passkey.name}`}
+    <DataTable
+      label="Passkeys"
+      rows={passkeys}
+      rowKey={(passkey) => passkey.id}
+      empty={null}
+      columns={
+        onRemove === undefined
+          ? PASSKEY_COLUMNS
+          : [
+              ...PASSKEY_COLUMNS,
+              {
+                key: "remove",
+                header: <span className="mere-visually-hidden">Actions</span>,
+                cell: (passkey) => (
+                  <IconButton
+                    label={`Remove ${passkey.name}`}
+                    icon={<TrashIcon className="mere-icon" />}
                     disabled={disabled === true}
                     onClick={() => {
                       onRemove(passkey);
                     }}
-                  >
-                    <TrashIcon />
-                  </button>
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                  />
+                ),
+              },
+            ]
+      }
+    />
   );
 }
 
@@ -237,7 +245,7 @@ function PasskeyList({
   const register = (
     <button
       type="button"
-      className="btn btn-primary btn-sm max-sm:min-h-11 max-sm:text-base"
+      className="mere-btn mere-btn-primary"
       disabled={blocked !== undefined}
       onClick={onRegister}
     >
@@ -258,17 +266,11 @@ function PasskeyList({
   return (
     <>
       <PasskeyTable passkeys={passkeys} onRemove={onRemove} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="mere-row">
         {register}
-        <span className="text-base-content/60 text-xs max-sm:text-base">
-          {passkeyCountLabel(passkeys.length)}
-        </span>
+        <span className="mere-hint">{passkeyCountLabel(passkeys.length)}</span>
       </div>
-      {blocked === undefined ? null : (
-        <p className="text-base-content/70 text-xs max-sm:text-base">
-          {blocked}
-        </p>
-      )}
+      {blocked === undefined ? null : <p className="mere-hint">{blocked}</p>}
     </>
   );
 }
@@ -281,7 +283,7 @@ function CancelButton({
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-sm max-sm:min-h-11 max-sm:text-base"
+      className="mere-btn"
       disabled={disabled}
       onClick={onCancel}
     >
@@ -339,17 +341,19 @@ function RegisterForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="mere-form"
       onSubmit={(event) => {
         event.preventDefault();
         registration.mutate();
       }}
     >
-      <h3 className="font-medium">Register a passkey</h3>
-      <p className="text-base-content/70 text-sm max-sm:text-base">
-        Confirm your password, then your browser will ask you to create the
-        passkey.
-      </p>
+      <div className="signet-heading">
+        <h3>Register a passkey</h3>
+        <p className="signet-lede">
+          Confirm your password, then your browser will ask you to create the
+          passkey.
+        </p>
+      </div>
 
       <TextField
         label="Current password"
@@ -365,6 +369,7 @@ function RegisterForm({
         value={name}
         onChange={setName}
         hint={`Something you will recognise later. Left blank, it is named "Passkey ${String(count + 1)}".`}
+        autoComplete="off"
         disabled={pending}
       />
 
@@ -375,7 +380,7 @@ function RegisterForm({
         />
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3">
+      <div className="mere-row">
         <SubmitButton pending={pending}>Create passkey</SubmitButton>
         <CancelButton disabled={pending} onCancel={onCancel} />
       </div>
@@ -408,17 +413,19 @@ function RemoveForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="mere-form"
       onSubmit={(event) => {
         event.preventDefault();
         removal.mutate();
       }}
     >
-      <h3 className="font-medium">Remove &ldquo;{passkey.name}&rdquo;</h3>
-      <p className="text-base-content/70 text-sm max-sm:text-base">
-        It stops working immediately. Your password still signs you in, so
-        removing your last passkey cannot lock you out.
-      </p>
+      <div className="signet-heading">
+        <h3>Remove &ldquo;{passkey.name}&rdquo;</h3>
+        <p className="signet-lede">
+          It stops working immediately. Your password still signs you in, so
+          removing your last passkey cannot lock you out.
+        </p>
+      </div>
 
       <TextField
         label="Current password"
@@ -436,7 +443,7 @@ function RemoveForm({
         <ErrorAlert message={describeError(removal.error)} />
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3">
+      <div className="mere-row">
         <SubmitButton pending={removal.isPending}>Remove passkey</SubmitButton>
         <CancelButton disabled={removal.isPending} onCancel={onCancel} />
       </div>

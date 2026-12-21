@@ -20,19 +20,19 @@
  */
 
 import {
-  GearIcon,
-  LogIcon,
-  PeopleIcon,
+  ScrollTextIcon,
   ServerIcon,
-} from "@primer/octicons-react";
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useState } from "react";
-import { Navigate, NavLink, Outlet, useParams } from "react-router";
+import { Navigate, Outlet, useParams } from "react-router";
 
 import { AccountMenu } from "./accountMenu.js";
 import { PasskeyDialog } from "./passkeyDialog.js";
 import { SIGN_IN_ROUTE, tenantRoute } from "./routes.js";
 import { useSession, useSignOut } from "../api/queries.js";
-import { AppShell, CentredShell } from "../components/appShell.js";
+import { AppShell, CentredShell, NavItem } from "../components/appShell.js";
 import { BrandingContext } from "../components/brandingContext.js";
 import { EmptyState, ErrorAlert, Loading } from "../components/layout.js";
 import { useTenantBranding } from "../endUser/queries.js";
@@ -49,11 +49,6 @@ export interface ConsoleContext {
   readonly role: string;
 }
 
-/** daisyUI's active class, applied by `NavLink` when the route matches. */
-function navClass({ isActive }: { isActive: boolean }): string {
-  return isActive ? "active" : "";
-}
-
 /**
  * Requires a session, and renders the console frame around whatever is inside.
  *
@@ -66,7 +61,7 @@ export function ConsoleLayout() {
   const { tenant } = useParams<{ tenant?: string }>();
   const [passkeysOpen, setPasskeysOpen] = useState(false);
   // Read before anybody is known to be a member, but provided only once they are:
-  // the sidebar of a tenant the caller cannot see stays Signet's.
+  // the top bar of a tenant the caller cannot see stays Signet's.
   const branding = useTenantBranding(tenant);
 
   if (session.isPending) {
@@ -96,14 +91,12 @@ export function ConsoleLayout() {
     return (
       <AppShell title="Signet">
         <ErrorAlert message="You are not a member of that tenant">
-          <p className="text-sm max-sm:text-base">
+          <p>
             It may not exist, or your membership may have been removed. Pick one
             you do belong to from the list.
           </p>
         </ErrorAlert>
-        <div className="mt-4">
-          <TenantList session={session.data} />
-        </div>
+        <TenantList session={session.data} />
       </AppShell>
     );
   }
@@ -119,7 +112,8 @@ export function ConsoleLayout() {
     <BrandingContext value={branding}>
       <AppShell
         title={membership.name ?? tenant}
-        navbarEnd={
+        home={tenantRoute(tenant)}
+        topbarEnd={
           <>
             {tenants.length > 1 ? (
               <TenantSwitcher tenant={tenant} tenants={tenants} />
@@ -158,33 +152,33 @@ export function ConsoleLayout() {
         }
         navigation={
           <>
-            <li>
-              <NavLink end to={tenantRoute(tenant)} className={navClass}>
-                <ServerIcon />
-                Endpoints
-              </NavLink>
-            </li>
-            <li>
-              <NavLink to={tenantRoute(tenant, "/users")} className={navClass}>
-                <PeopleIcon />
-                Users
-              </NavLink>
-            </li>
-            <li>
-              <NavLink to={tenantRoute(tenant, "/audit")} className={navClass}>
-                <LogIcon />
-                Audit
-              </NavLink>
-            </li>
-            <li>
-              <NavLink
-                to={tenantRoute(tenant, "/settings")}
-                className={navClass}
-              >
-                <GearIcon />
-                Tenant settings
-              </NavLink>
-            </li>
+            <NavItem
+              end
+              to={tenantRoute(tenant)}
+              icon={<ServerIcon className="mere-icon" />}
+            >
+              Endpoints
+            </NavItem>
+            <NavItem
+              to={tenantRoute(tenant, "/users")}
+              icon={<UsersIcon className="mere-icon" />}
+            >
+              Users
+            </NavItem>
+            <NavItem
+              to={tenantRoute(tenant, "/audit")}
+              icon={<ScrollTextIcon className="mere-icon" />}
+            >
+              Audit
+            </NavItem>
+            {/* "Settings" rather than "Tenant settings": a bottom bar label is
+                one word, or two short ones, or it is cut off. */}
+            <NavItem
+              to={tenantRoute(tenant, "/settings")}
+              icon={<SettingsIcon className="mere-icon" />}
+            >
+              Settings
+            </NavItem>
           </>
         }
       >
@@ -195,15 +189,13 @@ export function ConsoleLayout() {
 }
 
 /**
- * The navbar control that moves between the tenants a person belongs to.
+ * The top bar control that moves between the tenants a person belongs to.
  *
  * Exported, and a component rather than markup inside {@link ConsoleLayout},
- * because it is the console's only form control outside `components/fields.js`
- * and it needs the same mobile sizing they carry - 44px tall and 16px of text
- * below `sm`, so a thumb can hit it and the browser does not zoom the page when
- * it opens. It renders only for somebody who belongs to more than one tenant,
- * which the end-to-end stack's single seeded tenant never produces, so its markup
- * is what proves the sizing.
+ * because it is the console's only form control outside `components/fields.js`.
+ * It renders only for somebody who belongs to more than one tenant, which the
+ * end-to-end stack's single seeded tenant never produces, so its markup is
+ * asserted in a unit test.
  *
  * Navigating assigns the location rather than routing, so the whole console
  * remounts: every query in flight belongs to the tenant being left, and a soft
@@ -222,7 +214,7 @@ export function TenantSwitcher({
 }>) {
   return (
     <select
-      className="select select-bordered select-sm max-w-40 max-sm:min-h-11 max-sm:text-base"
+      className="mere-select signet-tenant-switcher"
       aria-label="Switch tenant"
       value={tenant}
       onChange={(event) => {
@@ -262,14 +254,14 @@ function TenantList({ session }: Readonly<{ session: SessionView }>) {
   }
 
   return (
-    // Sized the way the drawer's menu is sized, and for the same reason: the
-    // entries are the only way off this screen, and daisyUI's menu row is 33px.
-    <ul className="menu bg-base-100 w-full max-sm:[&_a]:min-h-11 max-sm:[&_a]:text-base">
+    <ul className="signet-list" aria-label="Tenants">
       {session.tenants.map((tenant) => (
         <li key={tenant.slug}>
-          <a href={tenantRoute(tenant.slug)}>
-            <span className="flex-1">{tenant.name ?? tenant.slug}</span>
-            <span className="badge badge-sm">{tenant.role}</span>
+          <a className="signet-tenant-link" href={tenantRoute(tenant.slug)}>
+            <span className="signet-truncate">
+              {tenant.name ?? tenant.slug}
+            </span>
+            <span className="mere-badge">{tenant.role}</span>
           </a>
         </li>
       ))}

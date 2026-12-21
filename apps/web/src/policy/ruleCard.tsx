@@ -18,15 +18,11 @@
  * The move buttons are buttons rather than a drag handle. Dragging is nicer with a mouse
  * and unusable without one, and reordering a policy rule is a decision with
  * consequences - a keyboard-reachable pair of buttons is both accessible and harder to
- * do by accident. They are icon-only, which is what makes them a mobile problem: the
- * panel around them gives every button 44px of height below `sm`, but an icon with
- * `btn-xs` padding is 32px wide, so the width is set here.
+ * do by accident. They are icon-only, so each carries its name as a label and a tooltip.
  *
- * The summary is truncated to one line on a desktop, where a card is 700px wide and a
- * second line would loosen a list meant to be scanned. At 360px that same truncation
- * cuts "Allow user/*.cruds · narrows · role pathling-admin" off after the pattern, so
- * below `sm` it wraps instead: the collapsed list is the only place the order of a
- * policy is visible, and a list of rules that all read "Allow user/*.cr…" is not one.
+ * The summary is cut to one line on a desktop, where a list meant to be scanned should
+ * stay tight, and wraps on a phone, where the cut would leave every rule reading
+ * "Allow user/*.cr…". See `.signet-rule-line` in `policy.css`.
  *
  * Author: John Grimes
  */
@@ -36,29 +32,17 @@ import {
   ArrowUpIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  TrashIcon,
-} from "@primer/octicons-react";
+  Trash2Icon,
+} from "lucide-react";
 
 import { moveRule, removeRule, replaceRule, setRuleEnabled } from "./rules.js";
 import { CheckboxField, TextField } from "../components/fields.js";
+import { IconButton } from "../components/iconButton.js";
 import { ruleDescriptionHint } from "../formatting/endpointKind.js";
 
 import type { AnyRule, RuleList } from "./rules.js";
 import type { EndpointKind, PolicyDocument } from "@signet/core";
 import type { ReactNode } from "react";
-
-/**
- * One line on a desktop, as many as it needs on a phone.
- *
- * `truncate` is three declarations, so undoing it below `sm` takes three classes:
- * the ellipsis, the clipping and the nowrap all have to go, or the text is still
- * one line.
- */
-const SUMMARY_LINE =
-  "block truncate max-sm:overflow-visible max-sm:text-clip max-sm:break-words max-sm:whitespace-normal";
-
-/** The icon-only controls in a card's header, at a size a thumb can hit. */
-const ICON_BUTTON = "btn btn-ghost btn-xs max-sm:min-h-11 max-sm:min-w-11";
 
 interface RuleCardProps {
   readonly list: RuleList;
@@ -98,107 +82,72 @@ export function RuleCard({
   const id = rule.id ?? "";
 
   return (
-    <div
-      className={`border-base-300 rounded-box border p-3 ${
-        enabled ? "" : "bg-base-200 opacity-70"
-      }`}
-    >
-      <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+    <div className={enabled ? "signet-rule" : "signet-rule signet-rule-off"}>
+      <div className="signet-rule-header">
         <button
           type="button"
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left max-sm:min-h-11 max-sm:flex-col max-sm:items-stretch"
+          className="signet-pressable signet-rule-toggle"
           aria-expanded={expanded}
           title={id}
           onClick={onToggle}
         >
-          {/* On a phone the position, the off marker and the chevron form their own
-              row above the summary; on a desktop `sm:contents` dissolves the wrapper
-              and the `sm:order-*` classes restore the inline order of
-              badge · summary · off · chevron. */}
-          <span className="flex items-center gap-2 sm:contents">
-            <span className="badge badge-accent badge-sm shrink-0 font-mono">
-              {position}
-            </span>
-            {enabled ? null : (
-              <span className="badge badge-sm sm:order-2">off</span>
-            )}
-            <span
-              aria-hidden="true"
-              className="text-base-content/60 ml-auto sm:order-3 sm:ml-0"
-            >
-              {expanded ? (
-                <ChevronUpIcon size={12} />
-              ) : (
-                <ChevronDownIcon size={12} />
-              )}
-            </span>
-          </span>
-          <span className="min-w-0 flex-1 sm:order-1">
+          <span className="mere-badge">{position}</span>
+          <span className="signet-rule-summary">
             {/* `data-prose` on both, because both are sentences addressed to the
                 reader and neither can be a `p`: a button's content model admits
                 phrasing content only. It is what puts them inside the 16px floor
                 the responsive suite measures. */}
-            <span
-              data-prose
-              className={`${SUMMARY_LINE} text-sm max-sm:text-base`}
-            >
+            <span data-prose className="signet-rule-line">
               {summary}
             </span>
             {rule.description === undefined || expanded ? null : (
-              <span
-                data-prose
-                className={`text-base-content/60 ${SUMMARY_LINE} text-xs max-sm:text-base`}
-              >
+              <span data-prose className="signet-rule-line signet-muted">
                 {rule.description}
               </span>
             )}
           </span>
+          {enabled ? null : <span className="mere-badge">off</span>}
+          {expanded ? (
+            <ChevronUpIcon className="mere-icon" />
+          ) : (
+            <ChevronDownIcon className="mere-icon" />
+          )}
         </button>
 
         {disabled ? null : (
-          <div className="flex items-center gap-2 sm:contents">
-            <div className="join">
-              <button
-                type="button"
-                className={`${ICON_BUTTON} join-item`}
-                aria-label="Move earlier"
-                disabled={position === 1}
-                onClick={() => {
-                  onChange(moveRule(document, list, id, -1));
-                }}
-              >
-                <ArrowUpIcon />
-              </button>
-              <button
-                type="button"
-                className={`${ICON_BUTTON} join-item`}
-                aria-label="Move later"
-                disabled={position === total}
-                onClick={() => {
-                  onChange(moveRule(document, list, id, 1));
-                }}
-              >
-                <ArrowDownIcon />
-              </button>
-            </div>
-            <button
-              type="button"
-              className={`${ICON_BUTTON} text-error tooltip`}
-              data-tip="Delete rule"
-              aria-label="Delete rule"
+          <div className="mere-row">
+            <IconButton
+              label="Move earlier"
+              icon={<ArrowUpIcon className="mere-icon" />}
+              disabled={position === 1}
+              onClick={() => {
+                onChange(moveRule(document, list, id, -1));
+              }}
+            />
+            <IconButton
+              label="Move later"
+              icon={<ArrowDownIcon className="mere-icon" />}
+              disabled={position === total}
+              onClick={() => {
+                onChange(moveRule(document, list, id, 1));
+              }}
+            />
+            <IconButton
+              label="Delete rule"
+              icon={<Trash2Icon className="mere-icon" />}
               onClick={() => {
                 onChange(removeRule(document, list, id));
               }}
-            >
-              <TrashIcon />
-            </button>
+            />
           </div>
         )}
       </div>
 
       {expanded ? (
-        <div className="mt-3 flex flex-col gap-3">
-          <code className="text-base-content/60 font-mono text-xs">{id}</code>
+        <div className="mere-stack">
+          <p className="mere-hint">
+            <code>{id}</code>
+          </p>
 
           {children}
 

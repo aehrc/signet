@@ -627,9 +627,9 @@ test.describe("an authenticated operator", () => {
       buffer: logo,
     });
     await expect(page.getByText("Logo uploaded.")).toBeVisible();
-    // The console's own sidebar carries it too.
+    // The console's own top bar carries it too.
     await expect(
-      page.getByRole("navigation").getByRole("img", { name: "Demo Hospital" }),
+      page.getByRole("banner").getByRole("img", { name: "Demo Hospital" }),
     ).toBeVisible();
 
     // Reached the way an end user reaches it: an app sending them to /authorize.

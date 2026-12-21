@@ -25,6 +25,8 @@ import { describeError } from "../api/errors.js";
 import { useClientRequests, useDecideClientRequest } from "../api/queries.js";
 import { TextField } from "../components/fields.js";
 import {
+  DetailList,
+  DetailRow,
   EmptyState,
   ErrorAlert,
   Loading,
@@ -62,7 +64,7 @@ export function RequestsPage() {
           <>
             Developers request a client from the portal at{" "}
             <a
-              className="link font-mono text-xs"
+              className="signet-mono"
               href={`${endpoint.issuer}/apps`}
               target="_blank"
               rel="noreferrer"
@@ -75,9 +77,7 @@ export function RequestsPage() {
       />
 
       {secret === undefined ? null : (
-        <div className="mb-6">
-          <ShownOnce title="Client secret" value={secret} />
-        </div>
+        <ShownOnce title="Client secret" value={secret} />
       )}
 
       {requests.isPending ? <Loading /> : null}
@@ -85,18 +85,14 @@ export function RequestsPage() {
         <ErrorAlert message={describeError(requests.error)} />
       ) : null}
       {decide.isError ? (
-        <div className="mb-6">
-          <ErrorAlert message={describeError(decide.error)} />
-        </div>
+        <ErrorAlert message={describeError(decide.error)} />
       ) : null}
 
       {requests.data !== undefined && pending.length === 0 ? (
-        <Panel>
-          <EmptyState
-            title="Nothing waiting"
-            description="Registration requests from the developer portal appear here for approval."
-          />
-        </Panel>
+        <EmptyState
+          title="Nothing waiting"
+          description="Registration requests from the developer portal appear here for approval."
+        />
       ) : null}
 
       {requests.data !== undefined && pending.length > 0 ? (
@@ -145,32 +141,29 @@ export function RequestsPage() {
           title="Decided"
           description="Kept so that what was asked for stays visible beside what was granted."
         >
-          <div className="flex flex-col gap-3">
+          <ul className="signet-decided">
             {decided.map((request) => (
-              <div
-                key={request.id}
-                className="border-base-300 flex flex-wrap items-center gap-3 border-b pb-2 text-sm last:border-b-0"
-              >
+              <li key={request.id} className="signet-decided-item">
                 <StatusBadge tone={toneForStatus(request.status)}>
                   {request.status}
                 </StatusBadge>
-                <span className="min-w-0 font-medium break-words">
+                <strong className="signet-decided-name">
                   {request.payload.name}
-                </span>
-                <span className="text-base-content/60 min-w-0 text-xs break-words">
+                </strong>
+                <span className="mere-hint signet-decided-name">
                   {request.requestedByEmail}
                 </span>
-                <span className="text-base-content/60 ml-auto text-xs">
+                <span className="mere-hint signet-decided-at">
                   {formatInstant(request.decidedAt)}
                 </span>
+                {/* The reviewer's note is a paragraph somebody has to read, so it
+                    is body text on its own line rather than an annotation. */}
                 {request.decisionNote === null ? null : (
-                  <p className="text-base-content/70 w-full text-xs break-words max-sm:text-base">
-                    {request.decisionNote}
-                  </p>
+                  <p className="signet-decided-note">{request.decisionNote}</p>
                 )}
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </Panel>
       )}
     </>
@@ -200,7 +193,7 @@ function RequestCard({
           <>
             <button
               type="button"
-              className="btn btn-success btn-sm"
+              className="mere-btn mere-btn-primary mere-btn-sm"
               disabled={pendingDecision}
               onClick={() => {
                 onDecide(true);
@@ -210,7 +203,7 @@ function RequestCard({
             </button>
             <button
               type="button"
-              className="btn btn-error btn-sm"
+              className="mere-btn mere-btn-danger mere-btn-sm"
               disabled={pendingDecision}
               onClick={() => {
                 onDecide(false);
@@ -225,52 +218,34 @@ function RequestCard({
       {/* Every value here is a developer's own text, and the schema behind the
           portal admits a 320-character contact address, a 2048-character launch
           URI and a 2000-character note - none of which has a space in it to break
-          at. So the pair the product uses everywhere else is applied to the grid
-          once rather than to six items by hand: `break-words` gives the word
-          somewhere to break, and `min-w-0` removes the automatic minimum that
-          would otherwise stop the grid item shrinking far enough to reach it. See
-          the header comment in `../components/layout.tsx`. */}
-      <dl className="grid gap-2 text-sm *:min-w-0 [&_dd]:break-words sm:grid-cols-2">
-        <div>
-          <dt className="text-base-content/70 text-xs">Authentication</dt>
-          <dd>{clientTypeLabel(request.payload.clientType)}</dd>
-        </div>
-        <div>
-          <dt className="text-base-content/70 text-xs">Contact</dt>
-          <dd>{request.payload.contactEmail}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-base-content/70 text-xs">Redirect URIs</dt>
-          <dd>
-            <Chips values={request.payload.redirectUris} />
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-base-content/70 text-xs">Requested scopes</dt>
-          <dd>
-            <Chips values={request.payload.requestedScopes} />
-          </dd>
-        </div>
+          at. Mere's key-value list lets its values break anywhere, which is what
+          keeps them inside the page. See the header comment in
+          `../components/layout.tsx`. */}
+      <DetailList>
+        <DetailRow label="Authentication">
+          {clientTypeLabel(request.payload.clientType)}
+        </DetailRow>
+        <DetailRow label="Contact">{request.payload.contactEmail}</DetailRow>
+        <DetailRow label="Redirect URIs">
+          <Chips values={request.payload.redirectUris} />
+        </DetailRow>
+        <DetailRow label="Requested scopes">
+          <Chips values={request.payload.requestedScopes} />
+        </DetailRow>
         {request.payload.launchUri === undefined ? null : (
-          <div className="sm:col-span-2">
-            <dt className="text-base-content/70 text-xs">Launch URI</dt>
-            {/* `break-all` rather than the grid's `break-words`: this is a URL in
-                a monospace face, where breaking between any two characters fills
-                the line better than breaking only where a word will not fit. */}
-            <dd className="font-mono text-xs break-all">
-              {request.payload.launchUri}
-            </dd>
-          </div>
+          <DetailRow label="Launch URI">
+            {/* Breaks between any two characters: a URL in the code face fills
+                the line better that way than breaking only where a word will
+                not fit. */}
+            <code className="signet-chip">{request.payload.launchUri}</code>
+          </DetailRow>
         )}
         {request.payload.note === undefined ? null : (
-          <div className="sm:col-span-2">
-            <dt className="text-base-content/70 text-xs">
-              What they said it is for
-            </dt>
-            <dd>{request.payload.note}</dd>
-          </div>
+          <DetailRow label="What they said it is for">
+            {request.payload.note}
+          </DetailRow>
         )}
-      </dl>
+      </DetailList>
     </Panel>
   );
 }

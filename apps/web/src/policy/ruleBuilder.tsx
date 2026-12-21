@@ -27,6 +27,7 @@
  * Author: John Grimes
  */
 
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { ClaimRuleFields } from "./claimRuleFields.js";
@@ -185,7 +186,7 @@ function RuleSection({
         disabled ? undefined : (
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="mere-btn"
             onClick={() => {
               // The identifier is chosen here rather than left to appendRule, so
               // the new card can be expanded for editing.
@@ -196,6 +197,7 @@ function RuleSection({
               setExpanded((current) => new Set(current).add(id));
             }}
           >
+            <PlusIcon className="mere-icon" />
             Add rule
           </button>
         )
@@ -211,7 +213,7 @@ function RuleSection({
           }
         />
       ) : (
-        <ol className="flex flex-col gap-3">
+        <ol className="signet-plain-list signet-rule-list">
           {rules.map((rule, index) => (
             <li key={rule.id ?? String(index)}>
               <RuleCard
@@ -333,7 +335,7 @@ function DefaultsSection({
       title="Lifetimes"
       description="What this policy issues tokens for. The endpoint's own settings are the default; a policy may shorten or lengthen them."
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="signet-field-pair">
         <TextField
           label="Access token lifetime (seconds)"
           value={accessTtl}

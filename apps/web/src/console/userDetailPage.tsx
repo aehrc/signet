@@ -25,7 +25,7 @@
  * Author: John Grimes
  */
 
-import { ArrowLeftIcon } from "@primer/octicons-react";
+import { ArrowLeftIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -117,24 +117,17 @@ export function UserDetailPage() {
 
   return (
     <>
-      <div className="mb-2">
-        {/* The only way back to the list on a phone, and an anchor is text: 20px
-            tall until it is given a box. Sized here rather than shared, because
-            this is the console's only back link. */}
-        <Link
-          className="link link-hover inline-flex items-center gap-1 text-sm max-sm:min-h-11 max-sm:text-base"
-          to={usersRoute}
-        >
-          <ArrowLeftIcon size={14} />
-          Users
-        </Link>
-      </div>
+      {/* The only way back to the list on a phone. A quiet button rather than a
+          bare link, because an anchor is only as tall as its text and a thumb
+          needs a control's height. */}
+      <Link className="mere-btn mere-btn-quiet signet-back" to={usersRoute}>
+        <ArrowLeftIcon className="mere-icon" />
+        Users
+      </Link>
 
       <PageHeader
         title={current.displayName}
-        description={
-          <code className="font-mono text-xs">{current.username}</code>
-        }
+        description={<code>{current.username}</code>}
         actions={
           <>
             {current.isPersona ? (
@@ -157,7 +150,7 @@ export function UserDetailPage() {
       >
         <DetailList>
           <DetailRow label="Username">
-            <code className="font-mono text-xs">{current.username}</code>
+            <code>{current.username}</code>
           </DetailRow>
           <DetailRow label="Kind">
             {current.isPersona
@@ -169,13 +162,13 @@ export function UserDetailPage() {
               {current.hasPassword ? (
                 "Set"
               ) : (
-                <span className="text-warning">Not set</span>
+                <span className="signet-warning">Not set</span>
               )}
             </DetailRow>
           )}
           <DetailRow label="Endpoints">
             {current.endpoints.length === 0 ? (
-              <span className="text-warning">
+              <span className="signet-warning">
                 None - this account can sign in nowhere yet
               </span>
             ) : (
@@ -283,11 +276,12 @@ export function UserDetailPage() {
           {destroy.isError ? (
             <ErrorAlert message={describeError(destroy.error)} />
           ) : null}
-          <div className="flex gap-2">
+          <div className="mere-row">
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="mere-btn"
               disabled={toggle.isPending}
+              aria-busy={toggle.isPending ? true : undefined}
               onClick={() => {
                 toggle.mutate({
                   userId: current.id,
@@ -299,8 +293,9 @@ export function UserDetailPage() {
             </button>
             <button
               type="button"
-              className="btn btn-error btn-outline btn-sm"
+              className="mere-btn mere-btn-danger"
               disabled={destroy.isPending}
+              aria-busy={destroy.isPending ? true : undefined}
               onClick={() => {
                 // A native confirm rather than a modal: this is destructive and
                 // rare, and the browser's own dialogue cannot be dismissed by a
@@ -345,7 +340,7 @@ function SetPasswordPanel({ userId }: Readonly<{ readonly userId: string }>) {
   return (
     <Panel title="Set password">
       <form
-        className="flex flex-col gap-3"
+        className="mere-form"
         onSubmit={(event) => {
           event.preventDefault();
           setPassword.mutate(password, {
@@ -373,7 +368,7 @@ function SetPasswordPanel({ userId }: Readonly<{ readonly userId: string }>) {
         ) : null}
         {setPassword.isSuccess ? <InfoAlert>Password set.</InfoAlert> : null}
 
-        <div>
+        <div className="mere-row">
           <SubmitButton pending={setPassword.isPending}>
             Set password
           </SubmitButton>

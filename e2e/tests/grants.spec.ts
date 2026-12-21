@@ -23,8 +23,9 @@
  * whole suite runs from one address inside a single window. The compose stack sets
  * the limit to thirty a minute with `SIGNET_SIGN_IN_RATE_LIMIT`. This file spends
  * three of them, `launch.spec.ts` spends four, and `console.spec.ts`,
- * `trust.spec.ts`, `responsive.spec.ts` and `oauth.spec.ts` spend one each: eleven
- * a run. Anything added here that signs in interactively adds to that, which is
+ * `trust.spec.ts`, `responsive.spec.ts`, `oauth.spec.ts` and
+ * `accessibility.spec.ts` spend one each: twelve a run. Anything added here that
+ * signs in interactively adds to that, which is
  * why the negative cases below are driven through the request context wherever the
  * browser is not what is being tested.
  *

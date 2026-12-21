@@ -17,6 +17,9 @@
  * cannot succeed - and a button that never works is worse than no button. The
  * password form above is untouched either way.
  *
+ * A secondary button, full width under its "or": the password form's submit button
+ * is the screen's one primary action.
+ *
  * No username is asked for first. The browser holds the credential and knows which
  * accounts it can sign in, so the person presses one button and verifies themselves;
  * the server never answers "does this account have a passkey?".
@@ -48,23 +51,19 @@ export function PasskeySignInButton({
   }
 
   return (
-    <div>
-      <div className="divider text-base-content/50 text-xs">or</div>
+    <div className="mere-stack">
+      <div className="signet-or">or</div>
       <button
         type="button"
-        className="btn btn-primary btn-sm w-full max-sm:min-h-11 max-sm:text-base"
+        className="mere-btn"
         disabled={pending}
+        aria-busy={pending ? true : undefined}
         onClick={onStart}
       >
         {pending ? "Waiting for your browser…" : "Sign in with a passkey"}
       </button>
       {failure === null || failure === undefined ? null : (
-        <p
-          className="text-base-content/70 mt-2 text-center text-sm max-sm:text-base"
-          role="status"
-        >
-          {describeCeremonyFailure(failure, "sign-in")}
-        </p>
+        <p role="status">{describeCeremonyFailure(failure, "sign-in")}</p>
       )}
     </div>
   );

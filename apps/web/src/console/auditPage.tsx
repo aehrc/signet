@@ -84,7 +84,7 @@ export function AuditPage() {
       key: "at",
       header: "When",
       cell: (event) => (
-        <span className="text-xs" title={formatInstant(event.at)}>
+        <span title={formatInstant(event.at)}>
           {formatSince(event.at, now)}
         </span>
       ),
@@ -93,12 +93,10 @@ export function AuditPage() {
       key: "action",
       header: "Action",
       cell: (event) => (
-        <div>
-          <code className="font-mono text-xs">{event.action}</code>
+        <div className="signet-cell">
+          <code>{event.action}</code>
           {event.description === null ? null : (
-            <div className="text-base-content/60 text-xs">
-              {event.description}
-            </div>
+            <span className="mere-hint">{event.description}</span>
           )}
         </div>
       ),
@@ -107,10 +105,10 @@ export function AuditPage() {
       key: "actor",
       header: "Actor",
       cell: (event) => (
-        <div className="text-xs">
-          <div>{event.actorType}</div>
+        <div className="signet-cell">
+          <span>{event.actorType}</span>
           {event.actorId === null ? null : (
-            <code className="text-base-content/60 font-mono">
+            <code>
               {truncate(
                 typeof event.detail["actorDisplayName"] === "string"
                   ? event.detail["actorDisplayName"]
@@ -127,14 +125,12 @@ export function AuditPage() {
       header: "Target",
       cell: (event) =>
         event.targetType === null ? (
-          <span className="text-base-content/50">-</span>
+          <span className="signet-muted">-</span>
         ) : (
-          <div className="text-xs">
-            <div>{event.targetType}</div>
+          <div className="signet-cell">
+            <span>{event.targetType}</span>
             {event.targetId === null ? null : (
-              <code className="text-base-content/60 font-mono">
-                {truncate(event.targetId, 24)}
-              </code>
+              <code>{truncate(event.targetId, 24)}</code>
             )}
           </div>
         ),
@@ -154,7 +150,7 @@ export function AuditPage() {
       />
 
       <Panel title="Filter">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="signet-filters">
           <SelectField
             label="Endpoint"
             value={endpointSlug}
@@ -204,64 +200,59 @@ export function AuditPage() {
         </div>
       </Panel>
 
-      <Panel>
-        {page.isPending ? <Loading /> : null}
-        {page.isError ? (
-          <ErrorAlert message={describeError(page.error)} />
-        ) : null}
-        {page.data === undefined ? null : (
-          <>
-            <DataTable
-              columns={columns}
-              rows={page.data.events}
-              rowKey={(event) => event.id}
-              empty={
-                <EmptyState
-                  title="No events match"
-                  description="Either nothing has happened in this range, or the filter is narrower than you meant."
-                />
-              }
-            />
+      {page.isPending ? <Loading /> : null}
+      {page.isError ? <ErrorAlert message={describeError(page.error)} /> : null}
+      {page.data === undefined ? null : (
+        <>
+          <DataTable
+            label="Audit events"
+            columns={columns}
+            rows={page.data.events}
+            rowKey={(event) => event.id}
+            empty={
+              <EmptyState
+                title="No events match"
+                description="Either nothing has happened in this range, or the filter is narrower than you meant."
+              />
+            }
+          />
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-base-content/60 text-xs">
-                Page {String(pageIndex + 1)}
-              </span>
-              <div className="join">
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm join-item"
-                  disabled={pageIndex === 0}
-                  onClick={() => {
-                    setPageIndex((index) => Math.max(0, index - 1));
-                  }}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm join-item"
-                  disabled={page.data.nextCursor === null}
-                  onClick={() => {
-                    const next = page.data.nextCursor;
-                    if (next === null) {
-                      return;
-                    }
-                    setCursors((visited) =>
-                      visited.length === pageIndex + 1
-                        ? [...visited, next]
-                        : visited,
-                    );
-                    setPageIndex((index) => index + 1);
-                  }}
-                >
-                  Next
-                </button>
-              </div>
+          <nav className="mere-pagination" aria-label="Pagination">
+            <p className="mere-hint">Page {String(pageIndex + 1)}</p>
+            <div className="mere-row">
+              <button
+                type="button"
+                className="mere-btn mere-btn-sm"
+                disabled={pageIndex === 0}
+                onClick={() => {
+                  setPageIndex((index) => Math.max(0, index - 1));
+                }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="mere-btn mere-btn-sm"
+                disabled={page.data.nextCursor === null}
+                onClick={() => {
+                  const next = page.data.nextCursor;
+                  if (next === null) {
+                    return;
+                  }
+                  setCursors((visited) =>
+                    visited.length === pageIndex + 1
+                      ? [...visited, next]
+                      : visited,
+                  );
+                  setPageIndex((index) => index + 1);
+                }}
+              >
+                Next
+              </button>
             </div>
-          </>
-        )}
-      </Panel>
+          </nav>
+        </>
+      )}
     </>
   );
 }
@@ -280,19 +271,19 @@ function AuditDetail({ event }: Readonly<{ readonly event: AuditEventView }>) {
   );
 
   if (entries.length === 0) {
-    return <span className="text-base-content/50">-</span>;
+    return <span className="signet-muted">-</span>;
   }
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="signet-cell">
       {entries.map(([key, value]) => (
-        <span key={key} className="font-mono text-xs">
-          <span className="text-base-content/60">{key}</span>{" "}
+        <code key={key}>
+          <span className="signet-muted">{key}</span>{" "}
           {truncate(
             typeof value === "string" ? value : JSON.stringify(value),
             36,
           )}
-        </span>
+        </code>
       ))}
     </div>
   );

@@ -17,15 +17,16 @@
  * endpoint carries, and a confirmation dialogue that said "are you sure?" would be
  * asking about something the operator cannot see.
  *
- * The two columns are a desktop arrangement and nothing more. Below `xl` the page is one
- * column, and the column wrappers dissolve so that the panels can be put in the order a
- * phone wants rather than the order two columns needed: rules, then the simulator that
- * answers for them, then saving, presets and the history. Nothing is dropped on the way
- * down - every control the desktop offers is in the single column too.
+ * The editor and the simulator share a row where the page is wide enough for both, and
+ * stack where it is not, so on any width the simulator follows the rules it answers for.
+ * Saving, the presets and the history come after that pair, at the full width of the
+ * page. Nothing is dropped on a narrow screen - every control a wide one offers is in
+ * the single column too.
  *
  * Author: John Grimes
  */
 
+import { TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import { CodeEditor } from "./codeEditor.js";
@@ -49,7 +50,9 @@ import {
   PageHeader,
   Panel,
 } from "../components/layout.js";
+import { tabIds } from "../components/tabIds.js";
 import { DataTable, StatusBadge } from "../components/table.js";
+import { TabList } from "../components/tabs.js";
 import { roleAllows, useEndpointContext } from "../console/useConsole.js";
 import { presetsFor } from "../formatting/endpointKind.js";
 import { formatInstant } from "../formatting/values.js";
@@ -61,6 +64,15 @@ import type { EndpointKind, PolicyDocument } from "@signet/core";
 
 /** Which mode the editor is in. */
 type Mode = "builder" | "code";
+
+/** The modes, in the order their tabs are shown. */
+const MODES: readonly { readonly id: Mode; readonly label: string }[] = [
+  { id: "builder", label: "Builder" },
+  { id: "code", label: "Code" },
+];
+
+/** Distinguishes the mode tabs' ids from any other on the page. */
+const MODE_TABS = "policy-mode";
 
 /** The policy editor page. */
 export function PolicyPage() {
@@ -153,6 +165,29 @@ function PolicyEditor({
     }
   };
 
+  // What the selected mode shows: the document as text, or the builder.
+  const selectedView =
+    mode === "code" ? (
+      <Panel
+        title="Document"
+        description="The policy as JSON - the form it takes in the database and over the API. Problems are listed beneath and do not stop you typing."
+      >
+        <CodeEditor
+          value={text}
+          onChange={applyText}
+          issues={issues}
+          disabled={!mayEdit}
+        />
+      </Panel>
+    ) : (
+      <BuilderPane
+        document={document}
+        kind={kind}
+        onChange={applyDocument}
+        disabled={!mayEdit}
+      />
+    );
+
   return (
     <>
       <PageHeader
@@ -161,34 +196,13 @@ function PolicyEditor({
         actions={
           <>
             <DraftStatus changed={changed} issueCount={issues.length} />
-            {/* daisyUI's `tabs-sm` is 32px, which is fine beside a pointer and
-                twelve pixels under what a thumb needs. Sized on the list rather
-                than on each tab, as the endpoint's own tab strip does. */}
-            <div
-              role="tablist"
-              className="tabs tabs-box tabs-sm max-sm:[&_.tab]:min-h-11"
-            >
-              <button
-                type="button"
-                role="tab"
-                className={`tab ${mode === "builder" ? "tab-active" : ""}`}
-                onClick={() => {
-                  setMode("builder");
-                }}
-              >
-                Builder
-              </button>
-              <button
-                type="button"
-                role="tab"
-                className={`tab ${mode === "code" ? "tab-active" : ""}`}
-                onClick={() => {
-                  setMode("code");
-                }}
-              >
-                Code
-              </button>
-            </div>
+            <TabList
+              label="Editor mode"
+              idPrefix={MODE_TABS}
+              tabs={MODES}
+              selected={mode}
+              onSelect={setMode}
+            />
           </>
         }
       />
@@ -201,204 +215,174 @@ function PolicyEditor({
         </InfoAlert>
       ) : null}
 
-      {/* A flex column on a phone and a two-column grid at `xl`. Not a grid at
-          both widths: a single implicit grid track is sized to its content, and
-          a panel holding an unbroken issuer URL or a paragraph of description
-          therefore made the track - and with it the page - 1370px wide at
-          360px. A block-level flex column takes the width it is given. */}
-      <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-6">
-        {/* `contents` dissolves each column below `xl`, so the panels inside
-            become items of the page's own column and the `order-*` classes can
-            interleave the two. Without it the simulator - the other half of the
-            edit-simulate loop this page exists for - sits below the save panel,
-            the presets and everything else the left column holds. */}
-        <div className="contents xl:block">
-          <div className="order-1">
-            {mode === "code" ? (
-              <Panel
-                title="Document"
-                description="The policy as JSON - the form it takes in the database and over the API. Problems are listed beneath and do not stop you typing."
+      <div className="signet-policy-workspace">
+        <div className="signet-policy-editor">
+          {/* Only the selected mode is rendered: the other panel is kept, empty
+              and hidden, so the tab that controls it still names an element. */}
+          {MODES.map(({ id }) => {
+            const ids = tabIds(MODE_TABS, id);
+            return id === mode ? (
+              <div
+                key={id}
+                role="tabpanel"
+                id={ids.panel}
+                aria-labelledby={ids.tab}
+                tabIndex={0}
+                className="mere-stack"
               >
-                <CodeEditor
-                  value={text}
-                  onChange={applyText}
-                  issues={issues}
-                  disabled={!mayEdit}
-                />
-              </Panel>
+                {selectedView}
+              </div>
             ) : (
-              <BuilderPane
-                document={document}
-                kind={kind}
-                onChange={applyDocument}
-                disabled={!mayEdit}
+              <div
+                key={id}
+                role="tabpanel"
+                id={ids.panel}
+                aria-labelledby={ids.tab}
+                tabIndex={0}
+                hidden
               />
-            )}
-          </div>
-
-          {mayEdit ? (
-            <div className="order-3">
-              <Panel
-                id="save-panel"
-                title="Save"
-                description="Creates a new version. Publishing it makes it the one every token is issued under."
-              >
-                {changed && document !== undefined && starting !== undefined ? (
-                  <PolicyDiff
-                    before={formatPolicy(
-                      startingDocument(starting, kind) ?? document,
-                    )}
-                    after={formatPolicy(document)}
-                  />
-                ) : (
-                  <p className="text-base-content/70 text-sm max-sm:text-base">
-                    {issues.length > 0
-                      ? "Fix the problems above before saving."
-                      : "No changes yet."}
-                  </p>
-                )}
-
-                <form
-                  className="flex flex-col gap-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (document === undefined) {
-                      return;
-                    }
-                    create.mutate({
-                      document,
-                      publish: true,
-                      ...(note.trim().length === 0
-                        ? {}
-                        : { note: note.trim() }),
-                    });
-                  }}
-                >
-                  <TextField
-                    label="What changed"
-                    value={note}
-                    onChange={setNote}
-                    hint="Shown beside the version in the history. The code view has no comments, so this is the record of why."
-                  />
-                  {create.isError ? (
-                    <ErrorAlert message={describeError(create.error)} />
-                  ) : null}
-                  <div>
-                    <SubmitButton
-                      pending={create.isPending}
-                      disabled={!changed || document === undefined}
-                    >
-                      Save and publish
-                    </SubmitButton>
-                  </div>
-                </form>
-              </Panel>
-            </div>
-          ) : null}
-
-          {mayEdit && offered !== undefined ? (
-            <div className="order-4">
-              <Panel
-                title="Start from a preset"
-                description="Replaces the document in the editor. Nothing is saved until you publish."
-              >
-                {/* Flex rows rather than DaisyUI's grid-based list-row, so the
-                    Load button centres vertically against the variable-height
-                    text block beside it. */}
-                <ul className="flex flex-col">
-                  {offered.map((preset) => (
-                    <li
-                      key={preset.id}
-                      className="flex items-center gap-4 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="flex-1">
-                        <p className="text-sm max-sm:text-base font-medium">
-                          {preset.name}
-                        </p>
-                        <p className="text-base-content/70 text-xs max-sm:text-base">
-                          {preset.description}
-                        </p>
-                        {preset.references.length > 0 ? (
-                          <p className="text-base-content/60 mt-1 text-xs max-sm:text-base">
-                            {/* The citation, because a preset asserts what another
-                              system does with a token and this is how an operator
-                              checks that claim. */}
-                            Contract:{" "}
-                            {preset.references.map((reference, index) => (
-                              <span key={reference.url}>
-                                {index === 0 ? null : ", "}
-                                <a
-                                  className="link"
-                                  href={reference.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {reference.label}
-                                </a>
-                              </span>
-                            ))}
-                          </p>
-                        ) : null}
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => {
-                          // Loading over unsaved work discards it, and nothing can
-                          // bring it back - so that is asked, not assumed.
-                          if (
-                            (changed || issues.length > 0) &&
-                            !globalThis.confirm(
-                              `Load the ${preset.name} preset? Your unsaved edits are replaced and cannot be recovered.`,
-                            )
-                          ) {
-                            return;
-                          }
-                          const parsed = parsePolicy(
-                            JSON.stringify(preset.policy),
-                            kind,
-                          );
-                          if (parsed.ok) {
-                            applyDocument(withRuleIds(parsed.document));
-                          }
-                        }}
-                      >
-                        Load
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            </div>
-          ) : null}
+            );
+          })}
         </div>
 
-        {/* Sticky at `xl`, so the simulator stays beside the rule being edited:
-            the edit-simulate loop is the point of the page. Below `xl` there is
-            no second column to stay beside, and a sticky element in a single
-            column is a panel that covers what is under it. */}
-        <div className="contents xl:sticky xl:top-4 xl:block xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-y-auto">
-          <div className="order-2">
-            <SimulatePanel
-              tenant={tenant}
-              endpointSlug={endpointSlug}
-              kind={kind}
-              document={document}
-            />
-          </div>
-          <div className="order-5">
-            <VersionHistory
-              versions={versions}
-              mayEdit={mayEdit}
-              publishing={publish.isPending}
-              onPublish={(version) => {
-                publish.mutate(version);
-              }}
-              error={publish.error}
-            />
-          </div>
+        <div className="signet-policy-simulator">
+          <SimulatePanel
+            tenant={tenant}
+            endpointSlug={endpointSlug}
+            kind={kind}
+            document={document}
+          />
         </div>
       </div>
+
+      {mayEdit ? (
+        <Panel
+          id="save-panel"
+          title="Save"
+          description="Creates a new version. Publishing it makes it the one every token is issued under."
+        >
+          {changed && document !== undefined && starting !== undefined ? (
+            <PolicyDiff
+              before={formatPolicy(
+                startingDocument(starting, kind) ?? document,
+              )}
+              after={formatPolicy(document)}
+            />
+          ) : (
+            <p className="signet-muted">
+              {issues.length > 0
+                ? "Fix the problems above before saving."
+                : "No changes yet."}
+            </p>
+          )}
+
+          <form
+            className="mere-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (document === undefined) {
+                return;
+              }
+              create.mutate({
+                document,
+                publish: true,
+                ...(note.trim().length === 0 ? {} : { note: note.trim() }),
+              });
+            }}
+          >
+            <TextField
+              label="What changed"
+              value={note}
+              onChange={setNote}
+              hint="Shown beside the version in the history. The code view has no comments, so this is the record of why."
+            />
+            {create.isError ? (
+              <ErrorAlert message={describeError(create.error)} />
+            ) : null}
+            <div className="mere-row">
+              <SubmitButton
+                pending={create.isPending}
+                disabled={!changed || document === undefined}
+              >
+                Save and publish
+              </SubmitButton>
+            </div>
+          </form>
+        </Panel>
+      ) : null}
+
+      {mayEdit && offered !== undefined ? (
+        <Panel
+          title="Start from a preset"
+          description="Replaces the document in the editor. Nothing is saved until you publish."
+        >
+          <ul className="signet-plain-list">
+            {offered.map((preset) => (
+              <li key={preset.id} className="signet-preset">
+                <div className="signet-preset-text">
+                  <p className="signet-subhead">{preset.name}</p>
+                  <p className="signet-muted">{preset.description}</p>
+                  {preset.references.length > 0 ? (
+                    <p className="signet-muted">
+                      {/* The citation, because a preset asserts what another
+                          system does with a token and this is how an operator
+                          checks that claim. */}
+                      Contract:{" "}
+                      {preset.references.map((reference, index) => (
+                        <span key={reference.url}>
+                          {index === 0 ? null : ", "}
+                          <a
+                            href={reference.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {reference.label}
+                          </a>
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="mere-btn"
+                  onClick={() => {
+                    // Loading over unsaved work discards it, and nothing can
+                    // bring it back - so that is asked, not assumed.
+                    if (
+                      (changed || issues.length > 0) &&
+                      !globalThis.confirm(
+                        `Load the ${preset.name} preset? Your unsaved edits are replaced and cannot be recovered.`,
+                      )
+                    ) {
+                      return;
+                    }
+                    const parsed = parsePolicy(
+                      JSON.stringify(preset.policy),
+                      kind,
+                    );
+                    if (parsed.ok) {
+                      applyDocument(withRuleIds(parsed.document));
+                    }
+                  }}
+                >
+                  Load
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+
+      <VersionHistory
+        versions={versions}
+        mayEdit={mayEdit}
+        publishing={publish.isPending}
+        onPublish={(version) => {
+          publish.mutate(version);
+        }}
+        error={publish.error}
+      />
     </>
   );
 }
@@ -415,21 +399,15 @@ function DraftStatus({
 }: Readonly<{ readonly changed: boolean; readonly issueCount: number }>) {
   if (issueCount > 0) {
     return (
-      <span className="badge badge-error self-center max-sm:min-h-11">
-        Draft has problems
-      </span>
+      <span className="mere-badge mere-badge-danger">Draft has problems</span>
     );
   }
   if (changed) {
     return (
-      // A link, so it is something a thumb has to hit: a badge is 20px tall,
-      // and this one is the way back to the save panel from anywhere on a page
-      // that is nine panels long on a phone.
-      <a
-        href="#save-panel"
-        className="badge badge-warning self-center max-sm:min-h-11"
-        title="Go to the save panel"
-      >
+      // A link rather than a badge, because it is also the way back to the save
+      // panel from anywhere on a page that is many panels long on a phone.
+      <a href="#save-panel" className="mere-btn" title="Go to the save panel">
+        <TriangleAlertIcon className="mere-icon signet-warning" />
         Unsaved changes
       </a>
     );
@@ -458,9 +436,7 @@ function BuilderPane({
     return (
       <Panel title="Rules">
         <ErrorAlert message="The document does not parse, so the builder cannot show it">
-          <p className="text-sm max-sm:text-base">
-            Switch to the code view to fix it. Nothing has been changed.
-          </p>
+          <p>Switch to the code view to fix it. Nothing has been changed.</p>
         </ErrorAlert>
       </Panel>
     );
@@ -508,40 +484,34 @@ function VersionHistory({
       key: "version",
       header: "Version",
       cell: (version) => (
-        <div>
-          <span className="font-mono text-sm">{version.version}</span>
+        <span className="mere-row">
+          <span className="signet-mono">{version.version}</span>
           {version.published ? (
-            <div>
-              <StatusBadge tone="success">published</StatusBadge>
-            </div>
+            <StatusBadge tone="success">published</StatusBadge>
           ) : null}
-        </div>
+        </span>
       ),
     },
     {
       key: "note",
       header: "What changed",
       cell: (version) => (
-        <div className="text-xs">
+        <>
           <div>
-            {version.note ?? (
-              <span className="text-base-content/50">no note</span>
-            )}
+            {version.note ?? <span className="signet-muted">no note</span>}
           </div>
-          <div className="text-base-content/60">
-            {formatInstant(version.createdAt)}
-          </div>
-        </div>
+          <div className="mere-hint">{formatInstant(version.createdAt)}</div>
+        </>
       ),
     },
     {
       key: "actions",
-      header: "",
+      header: <span className="mere-visually-hidden">Actions</span>,
       cell: (version) =>
         mayEdit && !version.published ? (
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
+            className="mere-btn mere-btn-sm"
             disabled={publishing}
             onClick={() => {
               if (
@@ -566,11 +536,12 @@ function VersionHistory({
     >
       {error === null ? null : <ErrorAlert message={describeError(error)} />}
       <DataTable
+        label="Versions"
         columns={columns}
         rows={versions}
         rowKey={(version) => String(version.version)}
         empty={
-          <p className="text-base-content/70 text-sm max-sm:text-base">
+          <p className="signet-muted">
             No versions yet. Saving creates the first.
           </p>
         }

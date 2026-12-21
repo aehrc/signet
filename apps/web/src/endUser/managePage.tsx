@@ -20,11 +20,10 @@
  * Below the apps is the Account security section - passkeys and the password - which
  * is about the account rather than this endpoint, and says so.
  *
- * The page is linked from apps, so it is read on a phone as often as anywhere. The
- * `max-sm:` classes are that half of the layout: the two `btn-sm` controls - sign out,
- * and the withdrawal that is the whole point of the page - are 32px tall on the
- * desktop, which is not something to aim a thumb at, and the sentences describing
- * each grant read at 16px.
+ * The page is linked from apps, so it is read on a phone as often as anywhere. It is
+ * one column at every width, and its two controls - sign out, and the withdrawal that
+ * is the whole point of the page - are full-size buttons, which Mere's touch density
+ * makes 44px tall for a thumb.
  *
  * Author: John Grimes
  */
@@ -50,6 +49,7 @@ import {
   ErrorAlert,
   InfoAlert,
   Loading,
+  PageHeader,
   Panel,
 } from "../components/layout.js";
 import { StatusBadge } from "../components/table.js";
@@ -65,7 +65,7 @@ export function ManagePage() {
   if (tenant === undefined || endpoint === undefined) {
     return (
       <CentredShell title="Not found">
-        <p className="text-base-content/70 text-sm max-sm:text-base">
+        <p>
           This page belongs to a particular endpoint. Follow the link your app
           or your provider gave you.
         </p>
@@ -121,22 +121,15 @@ function Authorizations({
   const liveTokens = data.liveTokens.access + data.liveTokens.refresh;
 
   return (
-    <div className="bg-base-200 min-h-screen p-6 max-sm:p-4">
-      <div className="mx-auto max-w-3xl">
-        <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <BrandMark />
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-              Your app access
-            </h1>
-            <p className="text-base-content/70 mt-1 text-sm break-words max-sm:text-base">
-              Signed in as {data.user.displayName}. These are the apps you have
-              allowed to use your record.
-            </p>
-          </div>
+    <main className="signet-page">
+      <BrandMark />
+      <PageHeader
+        title="Your app access"
+        description={`Signed in as ${data.user.displayName}. These are the apps you have allowed to use your record.`}
+        actions={
           <button
             type="button"
-            className="btn btn-ghost btn-sm max-sm:min-h-11 max-sm:text-base"
+            className="mere-btn mere-btn-quiet"
             disabled={signOut.isPending}
             onClick={() => {
               setRecovered(false);
@@ -145,88 +138,84 @@ function Authorizations({
           >
             Sign out
           </button>
-        </header>
+        }
+      />
 
-        {recovered ? (
-          <InfoAlert>
-            Your new password is set, and you are signed in. Anywhere else you
-            were signed in to this page has been signed out.
-          </InfoAlert>
-        ) : null}
-        {signOut.isError ? (
-          <ErrorAlert message={describeError(signOut.error)} />
-        ) : null}
-        {revoke.isError ? (
-          <ErrorAlert message={describeError(revoke.error)} />
-        ) : null}
+      {recovered ? (
+        <InfoAlert>
+          Your new password is set, and you are signed in. Anywhere else you
+          were signed in to this page has been signed out.
+        </InfoAlert>
+      ) : null}
+      {signOut.isError ? (
+        <ErrorAlert message={describeError(signOut.error)} />
+      ) : null}
+      {revoke.isError ? (
+        <ErrorAlert message={describeError(revoke.error)} />
+      ) : null}
 
-        {data.authorizations.length === 0 ? (
-          <Panel>
-            <EmptyState
-              title="No apps have access"
-              description="When you allow an app to use your record it appears here, and you can withdraw it at any time."
-            />
+      {data.authorizations.length === 0 ? (
+        <Panel>
+          <EmptyState
+            title="No apps have access"
+            description="When you allow an app to use your record it appears here, and you can withdraw it at any time."
+          />
+        </Panel>
+      ) : (
+        data.authorizations.map((authorization) => (
+          <Panel
+            key={authorization.consentId ?? `tokens-${authorization.clientId}`}
+            title={authorization.clientName}
+            description={describeEntry(authorization)}
+            actions={
+              authorization.active ? (
+                // Not a danger button: it asks for confirmation, and the
+                // confirmation is the point of no return.
+                <button
+                  type="button"
+                  className="mere-btn"
+                  disabled={revoke.isPending}
+                  onClick={() => {
+                    if (
+                      globalThis.confirm(
+                        `Withdraw ${authorization.clientName}'s access? It will stop working immediately, and will have to ask again.`,
+                      )
+                    ) {
+                      revoke.mutate(authorization.clientId);
+                    }
+                  }}
+                >
+                  Withdraw access
+                </button>
+              ) : (
+                <StatusBadge tone="neutral">withdrawn</StatusBadge>
+              )
+            }
+          >
+            <ul className="signet-scopes">
+              {describeScopes(authorization.scope, data.endpointKind).map(
+                (described) => (
+                  <li key={described.scope} className="signet-scope">
+                    <ScopeMarker writes={described.writes} />
+                    <span>{described.description}</span>
+                  </li>
+                ),
+              )}
+            </ul>
           </Panel>
-        ) : (
-          data.authorizations.map((authorization) => (
-            <Panel
-              key={
-                authorization.consentId ?? `tokens-${authorization.clientId}`
-              }
-              title={authorization.clientName}
-              description={describeEntry(authorization)}
-              actions={
-                authorization.active ? (
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-error btn-sm max-sm:min-h-11 max-sm:w-full max-sm:text-base"
-                    disabled={revoke.isPending}
-                    onClick={() => {
-                      if (
-                        globalThis.confirm(
-                          `Withdraw ${authorization.clientName}'s access? It will stop working immediately, and will have to ask again.`,
-                        )
-                      ) {
-                        revoke.mutate(authorization.clientId);
-                      }
-                    }}
-                  >
-                    Withdraw access
-                  </button>
-                ) : (
-                  <StatusBadge tone="neutral">withdrawn</StatusBadge>
-                )
-              }
-            >
-              <ul className="flex flex-col gap-1">
-                {describeScopes(authorization.scope, data.endpointKind).map(
-                  (described) => (
-                    <li
-                      key={described.scope}
-                      className="text-sm max-sm:text-base"
-                    >
-                      <ScopeMarker writes={described.writes} className="mr-2" />
-                      {described.description}
-                    </li>
-                  ),
-                )}
-              </ul>
-            </Panel>
-          ))
-        )}
+        ))
+      )}
 
-        {liveTokens > 0 ? (
-          <InfoAlert>
-            Apps currently hold{" "}
-            {countOf(data.liveTokens.access, "access token")} and{" "}
-            {countOf(data.liveTokens.refresh, "refresh token")} issued for you.
-            Withdrawing an app&apos;s access revokes the ones it holds
-            immediately.
-          </InfoAlert>
-        ) : null}
+      {liveTokens > 0 ? (
+        <InfoAlert>
+          Apps currently hold {countOf(data.liveTokens.access, "access token")}{" "}
+          and {countOf(data.liveTokens.refresh, "refresh token")} issued for
+          you. Withdrawing an app&apos;s access revokes the ones it holds
+          immediately.
+        </InfoAlert>
+      ) : null}
 
-        <AccountSecurity tenant={tenant} endpoint={endpoint} />
-      </div>
-    </div>
+      <AccountSecurity tenant={tenant} endpoint={endpoint} />
+    </main>
   );
 }

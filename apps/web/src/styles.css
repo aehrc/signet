@@ -1,28 +1,1110 @@
 /*
  * Copyright © 2026, Commonwealth Scientific and Industrial Research Organisation
  * (CSIRO) ABN 41 687 119 230. Licensed under the Apache License, Version 2.0.
+ *
+ * Author: John Grimes
  */
-
-@import "tailwindcss";
 
 /*
- * Signet is locked to one pair of daisyUI themes: `corporate` in light,
- * `business` in dark. Which of the two applies is decided by the operating
- * system's `prefers-color-scheme`, and by nothing else - there is no in-app
- * toggle and no stored preference, so a surface cannot be left displaying a
- * theme the user did not choose.
+ * Signet's own CSS, for what Mere lacks: layout particular to Signet's screens.
  *
- * Endpoint branding is applied as content (logo, display name), never as a
- * theme override, so the console, the end-user auth pages and the developer
- * portal cannot drift apart.
+ * Mere itself is in `../design-system/`, copied unchanged and loaded before this
+ * file by `main.tsx`. Mere's rules sit in cascade layers, so these unlayered rules
+ * take precedence whatever the order. Every value here is a Mere token - `bun run
+ * lint` fails on a literal colour or size (`scripts/checkTokens.mjs`) - and every
+ * class is prefixed `signet-`, never `mere-`.
  *
- * `--default` marks the theme applied at `:root`; `--prefersdark` marks the one
- * applied at `:root` inside a `prefers-color-scheme: dark` media query. Both
- * daisyUI themes declare `color-scheme`, which is what makes the browser's own
- * chrome - form controls, scrollbars, the canvas behind the page - follow.
+ * The theme follows the operating system and nothing else, which is Mere's default.
+ * Endpoint branding is content (a logo, a name), never a colour, so the console,
+ * the end-user pages and the developer portal cannot drift apart.
  */
-@plugin "daisyui" {
-  themes:
-    light --default,
-    dark --prefersdark;
+
+/* --- Text --- */
+
+/* Muted text that is not a hint: "none", a value that is absent. */
+.signet-muted {
+  color: var(--color-text-muted);
+}
+
+/* A caveat on a plain surface, such as a confidential client with no secret. */
+.signet-warning {
+  color: var(--color-warning-text);
+}
+
+/* A positive outcome shown as an icon, such as a copy that worked. */
+.signet-success {
+  color: var(--color-success-text);
+}
+
+/* Prose under a heading, at body size so it holds 16px on a phone. */
+.signet-lede {
+  max-inline-size: var(--size-measure);
+  color: var(--color-text-muted);
+}
+
+/* A value in the code face at the control's size, which a phone does not zoom. */
+.signet-mono {
+  font-family: var(--font-mono);
+}
+
+/* One line, cut off with an ellipsis rather than widening its container. */
+.signet-truncate {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A heading with its description. A long word in either - an issuer, a tenant
+ * name - may break anywhere rather than widen the page.
+ */
+.signet-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- Brand mark --- */
+
+.signet-brand-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: calc(var(--space-12) + var(--space-8));
+
+  & img {
+    block-size: 100%;
+    inline-size: auto;
+    max-inline-size: 100%;
+    object-fit: contain;
+  }
+}
+
+.signet-brand-mark-small {
+  block-size: var(--size-control);
+}
+
+.signet-wordmark {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-xl);
+}
+
+.signet-brand-mark-small .signet-wordmark {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+}
+
+/* --- Frames --- */
+
+/* The brand mark and the tenant's name, which is cut off rather than wrapped. */
+.signet-topbar-brand {
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.signet-topbar-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A single panel on an empty page, for a surface with one thing to do. */
+.signet-centred {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-block-size: 100dvh;
+  padding: calc(var(--space-6) + var(--safe-top)) var(--space-4)
+    calc(var(--space-6) + var(--safe-bottom));
+
+  & > .mere-panel {
+    inline-size: 100%;
+    max-inline-size: var(--size-dialog);
+  }
+}
+
+/* --- Values --- */
+
+/* A value beside its copy button. The value wraps rather than scrolls. */
+.signet-copyable {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  & code {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Short values in a wrapping row; each may break between any two characters. */
+.signet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.signet-chip {
+  word-break: break-all;
+}
+
+/* In a table, which scrolls sideways on its own, a chip stays whole. */
+.mere-table .signet-chip {
+  white-space: nowrap;
+  word-break: normal;
+}
+
+/*
+ * A link in a table cell is the row's control, so it gets a control's target -
+ * 44px on a touch screen - rather than the height of a line of text.
+ */
+.mere-table a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-control);
+  min-inline-size: var(--size-control);
+}
+
+/* A disabled, retired or revoked row. Its status badge says which. */
+.signet-row-inactive {
+  color: var(--color-text-muted);
+}
+
+/* --- Lists and rows --- */
+
+/*
+ * A bordered list whose rows are separated by rules: the tenant chooser and the
+ * record picker. Mere has no plain list of links or choices.
+ */
+.signet-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-surface);
+  list-style: none;
+
+  & > li + li {
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+}
+
+/*
+ * A button drawn as a row rather than as a Mere button: a choice in the record
+ * picker, the summary of a policy rule. It answers the pointer as Mere's own
+ * controls do - a hover only where the pointer hovers, and a pressed state,
+ * which is all a tap gets.
+ */
+.signet-pressable {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color var(--duration-fast) var(--easing);
+
+  @media (hover: hover) {
+    &:hover:enabled {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  &:active:enabled {
+    background: var(--color-surface-active);
+  }
+
+  &:disabled {
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+/* --- Fields --- */
+
+/* A checkbox's hint, indented to the label's text. */
+.signet-check-hint {
+  padding-inline-start: calc(var(--size-icon) + var(--space-2));
+}
+
+/* A radio option whose label carries a sentence of description beneath it. */
+.signet-check-option {
+  align-items: flex-start;
+
+  & > input {
+    margin-block-start: var(--space-05);
+  }
+}
+
+.signet-option-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* === Console frame and tenant pages === */
+
+/* --- Console frame --- */
+
+/*
+ * On a phone the account menu's trigger is its icon alone, so the top bar keeps
+ * to one row, as Mere asks; the trigger's accessible name still says whose
+ * account it is.
+ */
+.signet-account-label {
+  @media (max-width: 48rem) {
+    display: none;
+  }
+}
+
+/* The tenant switcher sits in the top bar, so it takes its content's width. */
+.signet-tenant-switcher {
+  inline-size: auto;
+  max-inline-size: var(--size-menu);
+}
+
+.signet-tenant-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: var(--size-control);
+  padding-inline: var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  &:active {
+    background: var(--color-surface-active);
+  }
+
+  &:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+}
+
+/* --- Users, audit, requests and tenant settings --- */
+
+/* A table cell holding a value with a second line beneath it, such as a name and its username. */
+.signet-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-05);
+  min-inline-size: 0;
+}
+
+/* The link back to a list, which takes its own width rather than the page's. */
+.signet-back {
+  align-self: flex-start;
+}
+
+/* The audit filters: side by side while they fit, one per row on a phone. */
+.signet-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+
+  & > * {
+    flex: 1 1 var(--size-menu);
+    min-inline-size: 0;
+  }
+}
+
+/* Decided registration requests: one row each, divided by a rule. */
+.signet-decided {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.signet-decided-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border);
+
+  &:first-child {
+    padding-block-start: 0;
+  }
+
+  &:last-child {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
+}
+
+/* A requester's own text, which may be one long word with nowhere to break. */
+.signet-decided-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.signet-decided-at {
+  margin-inline-start: auto;
+}
+
+.signet-decided-note {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* --- Logo --- */
+
+.signet-logo-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/*
+ * One colour scheme's header. Mere's colour tokens are light-dark() pairs, which
+ * resolve against the scheme of the element using them, so setting the scheme here
+ * draws the box in it whatever the page's own scheme is.
+ */
+.signet-logo-preview {
+  display: flex;
+  flex: 1 1 var(--size-menu);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-canvas);
+  color: var(--color-text);
+
+  & .signet-brand-mark {
+    max-inline-size: 100%;
+  }
+}
+
+.signet-scheme-light {
+  color-scheme: light;
+}
+
+.signet-scheme-dark {
+  color-scheme: dark;
+}
+
+/* A file picker, which Mere has no component for: its button drawn as Mere's. */
+.signet-file-input {
+  flex: 1 1 var(--size-list);
+  min-inline-size: 0;
+  max-inline-size: var(--size-list);
+  min-block-size: var(--size-control);
+  color: var(--color-text);
+  font: inherit;
+
+  &::file-selector-button {
+    min-block-size: var(--size-control);
+    margin-inline-end: var(--space-2);
+    padding-inline: var(--space-3);
+    border: var(--border-width) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    &:enabled::file-selector-button:hover {
+      border-color: var(--color-border-control-hover);
+      background: var(--color-surface-hover);
+    }
+  }
+
+  &:enabled::file-selector-button:active {
+    background: var(--color-surface-active);
+  }
+
+  &:disabled {
+    color: var(--color-text-disabled);
+  }
+
+  &:disabled::file-selector-button {
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+/* === Endpoint, client, key, launch, federation and trust pages === */
+
+/* --- Lists --- */
+
+/* A table's naming cell: the record's name over its identifier, or a value over
+   the detail that qualifies it. */
+.signet-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-05);
+  min-inline-size: 0;
+}
+
+/* A short title over the value it names, such as an endpoint's issuer. */
+.signet-named-value {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.signet-value-name {
+  font-weight: var(--font-weight-medium);
+}
+
+/* Identifiers of the keys an issuer published, one per line. */
+.signet-key-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- Forms --- */
+
+/* A run of related checkboxes, closer together than separate fields. */
+.signet-check-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* --- Endpoint access --- */
+
+/*
+ * One endpoint's access row on a user's page. It sits inside the Endpoint access
+ * panel, and panels never nest, so it is a bordered group of its own.
+ */
+.signet-access-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+}
+
+/* The endpoint's name and details at the start, the access controls at the end. */
+.signet-access-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Short facts about the endpoint, in a wrapping row. */
+.signet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* === End-user pages === */
+
+/*
+ * Layout particular to the end-user screens: sign in, the record picker,
+ * consent, the management page, the developer portal and the invitation page.
+ * They are the pages most likely to be read on a phone - an authorization
+ * redirect arrives on whatever device the app runs on - so each rule here says
+ * what it does below 48rem as well. Tokens only; classes prefixed signet-.
+ */
+
+/* --- Page --- */
+
+/*
+ * A page with several panels and no navigation: the management page and the
+ * developer portal. One column, no wider than a form, centred, with the
+ * padding of Mere's main region and clear of a phone's notch and home
+ * indicator.
+ */
+.signet-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-block-size: 100dvh;
+  padding-block: calc(var(--space-6) + var(--safe-top))
+    calc(var(--space-6) + var(--safe-bottom));
+  padding-inline: max(
+      calc(var(--space-4) + var(--safe-left)),
+      calc((100% - var(--size-measure)) / 2)
+    )
+    max(
+      calc(var(--space-4) + var(--safe-right)),
+      calc((100% - var(--size-measure)) / 2)
+    );
+}
+
+/*
+ * The decisions that end a step - Allow and Deny, continuing to another
+ * provider. Side by side on a desktop; stacked full-width below 48rem, where
+ * two buttons side by side are small enough that a thumb aimed at one lands on
+ * the other.
+ */
+.signet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  @media (max-width: 48rem) {
+    flex-direction: column;
+  }
+}
+
+/* --- Text --- */
+
+/* Prose holding an identifier, which may break anywhere rather than widen the page. */
+.signet-wrap {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The operator's login message: their line breaks kept, and a long address
+ * allowed to break anywhere rather than widen the alert.
+ */
+.signet-message {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* --- Choices --- */
+
+.signet-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--size-control);
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+
+  &:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+}
+
+/* An identifier beside the choice's label, which wraps below it when it must. */
+.signet-choice-detail {
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+  overflow-wrap: anywhere;
+}
+
+/* --- Scopes --- */
+
+/* What an app may do, one sentence per scope, each after its marker. */
+.signet-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signet-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The marker's box is one line of body text tall, centring it on the first line. */
+.signet-scope-marker {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--line-height-md);
+}
+
+.signet-scope-write {
+  color: var(--color-warning-text);
+}
+
+.signet-scope-read {
+  color: var(--color-text-muted);
+  fill: currentcolor;
+}
+
+/*
+ * The sentence, then the technical scope: beside it on a desktop, on its own
+ * line below 48rem. Breaking the scope mid-word instead would split
+ * `launch/patient` across two lines, which is harder to read than the line it
+ * costs.
+ */
+.signet-scope-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  min-inline-size: 0;
+
+  @media (max-width: 48rem) {
+    flex-direction: column;
+  }
+}
+
+.signet-scope-code {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* === Passkeys === */
+
+/*
+ * "or" between a password form and the passkey alternative: a rule either side
+ * of the word. Mere's divider is a bare rule and carries no text.
+ */
+.signet-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+
+  &::before,
+  &::after {
+    flex: 1;
+    border-block-start: var(--border-width) solid var(--color-border);
+    content: "";
+  }
+}
+
+/* === Policy editor === */
+
+/* --- The editor and the simulator --- */
+
+/*
+ * The editor and the simulator side by side where there is room for both, and one
+ * above the other where there is not. Whether they fit is decided by the width of
+ * the page rather than of the screen: each column has a basis, and the row wraps
+ * when the two bases and the gap no longer fit. At the bases below that happens at
+ * about 1270px of viewport beside the side navigation.
+ */
+.signet-policy-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+/*
+ * Shrinks below its basis rather than widening the page, so an unbroken value in a
+ * rule - an issuer, a long pattern - is the column's problem, not the page's.
+ */
+.signet-policy-editor {
+  flex: 3 1 var(--size-measure);
+  min-inline-size: 0;
+}
+
+/*
+ * Sticky, so the simulator stays beside the rule being edited: the edit-simulate
+ * loop is the point of the page. Once the row has wrapped it is the last item in
+ * the workspace, which ends just below it, so there is nothing for it to stick
+ * over. Its own height is capped so a long result scrolls inside it rather than
+ * running past the foot of the screen while it is stuck.
+ */
+.signet-policy-simulator {
+  position: sticky;
+  inset-block-start: calc(
+    var(--size-topbar) + var(--safe-top) + var(--space-4)
+  );
+  flex: 2 1 var(--size-list);
+  min-inline-size: 0;
+  max-block-size: calc(
+    100dvh - var(--size-topbar) - var(--safe-top) - var(--space-8)
+  );
+  overflow-y: auto;
+}
+
+/* A phone has no second column to stay beside, and no room for a nested scroller. */
+@media (max-width: 48rem) {
+  .signet-policy-simulator {
+    position: static;
+    max-block-size: none;
+    overflow-y: visible;
+  }
+}
+
+/* --- Lists --- */
+
+/* A list whose items are blocks of their own: rules, presets, problems. */
+.signet-plain-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.signet-rule-list {
+  gap: var(--space-3);
+}
+
+/* A preset: its name and description, with the button that loads it beside them. */
+.signet-preset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+
+  & + & {
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+}
+
+.signet-preset-text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- Fields --- */
+
+/*
+ * Two related fields beside each other where each still has room for a label, and
+ * stacked where it does not.
+ */
+.signet-field-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+
+  & > * {
+    flex: 1 1 var(--size-menu);
+  }
+}
+
+/* A row of checkboxes, each label kept whole. */
+.signet-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+/* A scope pattern's three controls, grouped under its label. */
+.signet-pattern {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+
+  & > legend {
+    padding-inline: var(--space-1);
+  }
+}
+
+/* The claims a rule emits, and the field that adds one. */
+.signet-emits {
+  gap: var(--space-3);
+}
+
+/* One emitted claim: its name, its value and the button that removes it. */
+.signet-emit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.signet-emit-value {
+  flex: 1 1 var(--size-menu);
+  min-inline-size: 0;
+}
+
+/* A value input with the variable inserter beside it, sharing one row. */
+.signet-value-field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+
+  & > label {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+.signet-inserter {
+  inline-size: auto;
+  max-inline-size: calc(var(--space-8) * 4);
+}
+
+/* The name field for a new claim, with its Add button at the foot of the field. */
+.signet-add-claim {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+
+  & > :first-child {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+/* --- Rule cards --- */
+
+.signet-rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+}
+
+/* A disabled rule recedes. Muted text rather than opacity, which would lose contrast. */
+.signet-rule-off {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+}
+
+/*
+ * The summary takes what the controls leave, and drops the controls to a row of
+ * their own once that is too little to read.
+ */
+.signet-rule-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The whole summary is the button that opens the rule. */
+.signet-rule-toggle {
+  display: flex;
+  flex: 1 1 var(--size-menu);
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--size-control);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.signet-rule-summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/*
+ * One line on a desktop, where a list of rules is meant to be scanned. On a phone
+ * the same truncation cuts "Allow user/*.cruds - narrows - role pathling-admin" off
+ * after the pattern, and the collapsed list is the only place the order of a policy
+ * is visible, so there it wraps.
+ */
+.signet-rule-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 48rem) {
+  .signet-rule-line {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* --- Code --- */
+
+/*
+ * The code editor: a textarea laid exactly over a highlighted copy of its text.
+ * The two layers share every property that decides where a glyph lands - font,
+ * size, line height, padding, wrapping - or the colours drift from the text. The
+ * size is the body size, which is 16px with touch: a phone zooms into a focused
+ * field whose text is smaller and does not zoom back out.
+ */
+.signet-code-editor {
+  position: relative;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  transition: border-color var(--duration-fast) var(--easing);
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--color-border-control-hover);
+    }
+  }
+
+  /* The ring belongs to the frame, since the textarea is the frame's full size. */
+  &:has(textarea:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* The second line of border means colour is not the only error cue. */
+  &:has(textarea[aria-invalid="true"]) {
+    border-color: var(--color-danger);
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-danger);
+  }
+}
+
+.signet-code-layer {
+  margin: 0;
+  padding: var(--space-3);
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-md);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+/* The highlighted copy is in the flow, so it is what gives the editor its height. */
+pre.signet-code-layer {
+  min-block-size: calc(var(--line-height-md) * 28 + var(--space-6));
+  overflow: hidden;
+  color: var(--color-text);
+}
+
+textarea.signet-code-layer {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-text);
+  outline: none;
+}
+
+/*
+ * Syntax colours. Only Mere's text colours, each of which holds 4.5:1 against the
+ * surface in both themes; the chart colours are for fills and do not. They are
+ * borrowed for contrast, not for their status meanings:
+ *
+ * - key: accent, the structure a reader navigates by.
+ * - string: success.
+ * - template: warning, in semibold - a `{{ variable }}` inside a string is the
+ *   part of a claim that varies per token, so it is the one that most needs to
+ *   stand out from the string around it.
+ * - number: info.
+ * - keyword: danger - `true`, `false` and `null`, where `"allow": false` is the
+ *   one word that turns a grant into a deny.
+ * - punctuation: muted, so the values lead.
+ */
+.signet-token-key {
+  color: var(--color-accent-text);
+}
+
+.signet-token-string {
+  color: var(--color-success-text);
+}
+
+.signet-token-template {
+  color: var(--color-warning-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.signet-token-number {
+  color: var(--color-info-text);
+}
+
+.signet-token-keyword {
+  color: var(--color-danger-text);
+}
+
+.signet-token-punctuation {
+  color: var(--color-text-muted);
+}
+
+/* A block of code that scrolls sideways inside itself rather than widening the page. */
+.signet-code-block {
+  overflow: auto;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-surface-subtle);
+}
+
+/* --- The diff --- */
+
+.signet-diff {
+  max-block-size: calc(var(--line-height-md) * 16);
+  padding: 0;
+}
+
+.signet-diff-line {
+  display: block;
+  padding-inline: var(--space-3);
+}
+
+.signet-diff-added {
+  background: var(--color-success-subtle);
+  color: var(--color-success-text);
+}
+
+.signet-diff-removed {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger-text);
+}
+
+.signet-diff-kept,
+.signet-diff-elided {
+  color: var(--color-text-muted);
+}
+
+.signet-diff-elided {
+  padding-block: var(--space-1);
+  background: var(--color-surface-hover);
+}
+
+/* --- Simulation results --- */
+
+/* A heading inside a panel that is not worth a place in the page outline. */
+.signet-subhead {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A subhead and what it introduces. */
+.signet-result-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
 }
