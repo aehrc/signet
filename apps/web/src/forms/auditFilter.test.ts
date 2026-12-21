@@ -70,6 +70,14 @@ describe("auditFilterQuery", () => {
       auditFilterQuery({ ...NO_AUDIT_FILTER, since: "2026-08-01" }),
     ).toEqual({ from: "2026-07-31T14:00:00.000Z" });
   });
+
+  it("asks for no since date when the date is not one, rather than throwing", () => {
+    // Chrome's date input accepts a five-digit year when it has no maximum, and a
+    // throw here would happen during render and blank the whole console.
+    expect(
+      auditFilterQuery({ ...NO_AUDIT_FILTER, since: "20266-12-21" }),
+    ).toEqual({});
+  });
 });
 
 describe("isAuditFilterActive", () => {

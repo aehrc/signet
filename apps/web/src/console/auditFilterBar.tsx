@@ -111,6 +111,7 @@ export function AuditFilterBar({
         className="mere-input"
         type="date"
         aria-label="Since"
+        max="9999-12-31"
         value={filter.since}
         onChange={(event) => {
           onChange({ ...filter, since: event.target.value });

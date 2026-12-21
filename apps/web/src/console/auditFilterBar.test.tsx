@@ -91,6 +91,11 @@ describe("AuditFilterBar", () => {
     expect(since).toContain('type="date"');
   });
 
+  it("stops the since year at four digits", () => {
+    // Without a maximum, Chrome lets the year segment run to six digits.
+    expect(controlNamed(empty, "Since")).toContain('max="9999-12-31"');
+  });
+
   it("offers no clear action while nothing is filtered", () => {
     expect(empty).not.toContain("Clear filters");
     expect(empty).not.toContain("mere-toolbar-end");

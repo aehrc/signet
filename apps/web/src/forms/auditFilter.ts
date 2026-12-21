@@ -45,6 +45,8 @@ export const NO_AUDIT_FILTER: AuditFilter = {
  * time zone. `new Date("2026-08-01")` would read it as UTC midnight, which in
  * Brisbane is ten in the morning and silently drops the events before it. A date
  * and time without an offset is local time, so the time is added before parsing.
+ * A date that does not parse, such as a five-digit year, filters nothing rather
+ * than throwing during render.
  *
  * @param filter - The filter, as the toolbar holds it.
  * @returns The filtering part of the audit query; paging is the caller's.
@@ -56,15 +58,14 @@ export function auditFilterQuery(
   filter: AuditFilter,
 ): Pick<AuditQuery, "endpointSlug" | "actorType" | "action" | "from"> {
   const action = parseList(filter.actions);
+  const since = new Date(`${filter.since}T00:00`);
   return {
     ...(filter.endpointSlug === ""
       ? {}
       : { endpointSlug: filter.endpointSlug }),
     ...(filter.actorType === "" ? {} : { actorType: filter.actorType }),
     ...(action.length === 0 ? {} : { action }),
-    ...(filter.since === ""
-      ? {}
-      : { from: new Date(`${filter.since}T00:00`).toISOString() }),
+    ...(Number.isNaN(since.getTime()) ? {} : { from: since.toISOString() }),
   };
 }
 
