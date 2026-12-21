@@ -301,7 +301,7 @@ export function CopyableValue({
 
   return (
     <div className="signet-copyable">
-      <code>{value}</code>
+      <span>{value}</span>
       <button
         type="button"
         className="mere-btn mere-btn-quiet mere-btn-sm mere-btn-icon"

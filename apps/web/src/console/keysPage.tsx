@@ -52,8 +52,8 @@ export function KeysPage() {
       key: "kid",
       header: "Key",
       cell: (key) => (
-        <div className="signet-name-cell">
-          <code>{key.kid}</code>
+        <div className="signet-cell">
+          <span>{key.kid}</span>
           <span className="mere-hint">{key.algorithm}</span>
         </div>
       ),

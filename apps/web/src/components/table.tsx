@@ -129,10 +129,15 @@ export function StatusBadge({
 }
 
 /**
- * A list of short values, wrapped rather than truncated.
+ * A list of short code values - scopes, grant types - wrapped rather than
+ * truncated.
+ *
+ * Only for values that are code, which a reader would type verbatim into a
+ * request or a policy. Names, URLs and identifiers are text and are not shown as
+ * chips.
  *
  * Each chip may break between any two characters, because a value such as a
- * redirect URI has no space in it: a chip that could only break at a space would
+ * SMART scope has no space in it: a chip that could only break at a space would
  * be one word as wide as the value, and would widen the page on its own.
  *
  * @returns The values as code in a wrapping row, or "none".

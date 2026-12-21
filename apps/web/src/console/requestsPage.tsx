@@ -64,7 +64,6 @@ export function RequestsPage() {
           <>
             Developers request a client from the portal at{" "}
             <a
-              className="signet-mono"
               href={`${endpoint.issuer}/apps`}
               target="_blank"
               rel="noreferrer"
@@ -227,18 +226,17 @@ function RequestCard({
         </DetailRow>
         <DetailRow label="Contact">{request.payload.contactEmail}</DetailRow>
         <DetailRow label="Redirect URIs">
-          <Chips values={request.payload.redirectUris} />
+          <div className="signet-cell">
+            {request.payload.redirectUris.map((uri) => (
+              <span key={uri}>{uri}</span>
+            ))}
+          </div>
         </DetailRow>
         <DetailRow label="Requested scopes">
           <Chips values={request.payload.requestedScopes} />
         </DetailRow>
         {request.payload.launchUri === undefined ? null : (
-          <DetailRow label="Launch URI">
-            {/* Breaks between any two characters: a URL in the code face fills
-                the line better that way than breaking only where a word will
-                not fit. */}
-            <code className="signet-chip">{request.payload.launchUri}</code>
-          </DetailRow>
+          <DetailRow label="Launch URI">{request.payload.launchUri}</DetailRow>
         )}
         {request.payload.note === undefined ? null : (
           <DetailRow label="What they said it is for">

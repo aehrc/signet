@@ -50,7 +50,7 @@ import {
   PageHeader,
   Panel,
 } from "../components/layout.js";
-import { Chips, DataTable, StatusBadge } from "../components/table.js";
+import { DataTable, StatusBadge } from "../components/table.js";
 import { countOf, formatInstant } from "../formatting/values.js";
 import { endUserCreateBody } from "../forms/endUserEdit.js";
 
@@ -72,7 +72,7 @@ export function UsersPage() {
       cell: (user) => (
         <div className="signet-cell">
           <Link to={endUserRoute(tenant, user.id)}>{user.displayName}</Link>
-          <code className="mere-hint">{user.username}</code>
+          <span className="mere-hint">{user.username}</span>
         </div>
       ),
     },
@@ -84,9 +84,12 @@ export function UsersPage() {
     {
       key: "endpoints",
       header: "Endpoints",
-      cell: (user) => (
-        <Chips values={user.endpoints.map((endpoint) => endpoint.name)} />
-      ),
+      cell: (user) =>
+        user.endpoints.length === 0 ? (
+          <span className="signet-muted">none</span>
+        ) : (
+          user.endpoints.map((endpoint) => endpoint.name).join(", ")
+        ),
     },
     {
       key: "state",

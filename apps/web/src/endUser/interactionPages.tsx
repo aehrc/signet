@@ -512,9 +512,7 @@ export function ConsentPage() {
       )}
 
       {patient === undefined ? null : (
-        <p className="signet-wrap">
-          For the record <code>{patient}</code>.
-        </p>
+        <p className="signet-wrap">For the record {patient}.</p>
       )}
 
       <ul className="signet-scopes">

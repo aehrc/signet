@@ -87,9 +87,9 @@ export function FederationPage() {
 
       {endpoint.authMode === "oidc" ? null : (
         <InfoAlert>
-          This endpoint&rsquo;s sign-in mode is <code>{endpoint.authMode}</code>
-          , so what is configured here is not used. Change the mode on the
-          overview page to federate.
+          This endpoint does not sign people in through an upstream provider, so
+          what is configured here is not used. To federate, set its end-user
+          authentication to Upstream OpenID Connect on the overview page.
         </InfoAlert>
       )}
 
@@ -316,20 +316,12 @@ function Metadata({
       </InfoAlert>
       <DetailList>
         <DetailRow label="Authorization">
-          <code>{result.metadata.authorizationEndpoint}</code>
+          {result.metadata.authorizationEndpoint}
         </DetailRow>
-        <DetailRow label="Token">
-          <code>{result.metadata.tokenEndpoint}</code>
-        </DetailRow>
-        <DetailRow label="JWKS">
-          <code>{result.metadata.jwksUri}</code>
-        </DetailRow>
+        <DetailRow label="Token">{result.metadata.tokenEndpoint}</DetailRow>
+        <DetailRow label="JWKS">{result.metadata.jwksUri}</DetailRow>
         <DetailRow label="Userinfo">
-          {result.metadata.userinfoEndpoint === undefined ? (
-            "not published"
-          ) : (
-            <code>{result.metadata.userinfoEndpoint}</code>
-          )}
+          {result.metadata.userinfoEndpoint ?? "not published"}
         </DetailRow>
         <DetailRow label="PKCE">
           {result.supportsPkce

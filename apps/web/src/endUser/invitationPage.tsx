@@ -86,9 +86,7 @@ function Invitation({
         title="Password set"
         subtitle="Your account is ready. Sign in with your username and the password you just chose."
       >
-        <p className="signet-wrap">
-          Your username is <code>{accept.data.username}</code>.
-        </p>
+        <p className="signet-wrap">Your username is {accept.data.username}.</p>
         <p>
           Go back to the app or service you were invited to use, and sign in
           there. The same username and password work everywhere this account has
@@ -153,9 +151,7 @@ function ChoosePassword({
     >
       <DetailList>
         <DetailRow label="Name">{details.displayName}</DetailRow>
-        <DetailRow label="Username">
-          <code>{details.username}</code>
-        </DetailRow>
+        <DetailRow label="Username">{details.username}</DetailRow>
         <DetailRow label="Link expires">
           {formatInstant(details.expiresAt)}
         </DetailRow>

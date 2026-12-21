@@ -113,11 +113,9 @@ function VouchingPanel({
         </StatusBadge>
       </p>
       <DetailList>
-        <DetailRow label="Vouched by">
-          <code>{vouching.issuer}</code>
-        </DetailRow>
+        <DetailRow label="Vouched by">{vouching.issuer}</DetailRow>
         <DetailRow label="Statement identifier">
-          <code>{vouching.statementId}</code>
+          {vouching.statementId}
         </DetailRow>
         <DetailRow label="Registered">{formatInstant(registeredAt)}</DetailRow>
         <DetailRow label="Vouching expires">
@@ -179,7 +177,7 @@ export function ClientDetailPage() {
     <>
       <PageHeader
         title={current.name}
-        description={<code>{current.clientId}</code>}
+        description={current.clientId}
         actions={
           <StatusBadge tone={toneForStatus(current.status)}>
             {current.status}
@@ -208,9 +206,7 @@ export function ClientDetailPage() {
               : null}
           </DetailRow>
           {current.jwksUri === null ? null : (
-            <DetailRow label="JWKS URI">
-              <code>{current.jwksUri}</code>
-            </DetailRow>
+            <DetailRow label="JWKS URI">{current.jwksUri}</DetailRow>
           )}
           <DetailRow label="Grants">
             <Chips values={current.grantTypes} />

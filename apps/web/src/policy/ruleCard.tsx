@@ -145,9 +145,7 @@ export function RuleCard({
 
       {expanded ? (
         <div className="mere-stack">
-          <p className="mere-hint">
-            <code>{id}</code>
-          </p>
+          <p className="mere-hint">{id}</p>
 
           {children}
 

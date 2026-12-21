@@ -65,9 +65,15 @@ test.describe("a tenant account", () => {
       await giveAccess(page, NOTES_NAME);
       // The list names both endpoints the account can now sign in at.
       await page.goto(USERS);
+      // As one line of text, in whichever order the server lists them.
       const row = page.getByRole("row").filter({ hasText: user.username });
-      await expect(row.getByText(PATHLING_NAME, { exact: true })).toBeVisible();
-      await expect(row.getByText(NOTES_NAME, { exact: true })).toBeVisible();
+      const endpoints = (first: string, second: string) =>
+        row.getByRole("cell", { name: `${first}, ${second}`, exact: true });
+      await expect(
+        endpoints(PATHLING_NAME, NOTES_NAME).or(
+          endpoints(NOTES_NAME, PATHLING_NAME),
+        ),
+      ).toBeVisible();
 
       // ---- The same password at both -------------------------------------------
       await signInToManage(holderPage, ISSUER, user);

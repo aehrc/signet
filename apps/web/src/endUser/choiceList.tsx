@@ -29,7 +29,7 @@ export interface Choice {
   /** Distinguishes the entry, and is what is passed back when it is chosen. */
   readonly value: string;
   readonly label: string;
-  /** Shown beside the label, in a monospace face. Usually an identifier. */
+  /** Shown beside the label, muted. Usually an identifier. */
   readonly detail?: string | null;
 }
 
@@ -68,7 +68,7 @@ export function ChoiceList({
             >
               {choice.label}
               {choice.detail === undefined || choice.detail === null ? null : (
-                <code className="signet-choice-detail">{choice.detail}</code>
+                <span className="signet-choice-detail">{choice.detail}</span>
               )}
             </button>
           </li>
