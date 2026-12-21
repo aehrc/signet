@@ -93,12 +93,7 @@ export function AuditPage() {
       key: "action",
       header: "Action",
       cell: (event) => (
-        <div className="signet-cell">
-          <code>{event.action}</code>
-          {event.description === null ? null : (
-            <span className="mere-hint">{event.description}</span>
-          )}
-        </div>
+        <AuditAction action={event.action} description={event.description} />
       ),
     },
     {
@@ -254,6 +249,29 @@ export function AuditPage() {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * An event's action: its description in the body text, which is what a reader
+ * scans for, and the dotted name beneath it, which is what they type into the
+ * Actions filter.
+ *
+ * @param props - The event's action and description.
+ * @param props.action - The dotted action name, such as `token.issued`.
+ * @param props.description - What the action means, or null for an action the
+ *   server no longer records.
+ * @returns The Action cell's content.
+ */
+export function AuditAction({
+  action,
+  description,
+}: Readonly<{ action: string; description: string | null }>) {
+  return (
+    <div className="signet-cell">
+      {description === null ? null : <span>{description}</span>}
+      <code className="signet-audit-action">{action}</code>
+    </div>
   );
 }
 

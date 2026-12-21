@@ -332,6 +332,17 @@
   align-self: flex-start;
 }
 
+/*
+ * An audit event's dotted action name, beneath its description. A flex column
+ * stretches its children, which would draw the code's box across the whole
+ * column; this one takes its own width, at the hint's size and colour.
+ */
+.signet-audit-action {
+  align-self: flex-start;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 /* The audit filters: side by side while they fit, one per row on a phone. */
 .signet-filters {
   display: flex;
