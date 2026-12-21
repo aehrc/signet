@@ -720,7 +720,7 @@ test.describe("console surfaces", () => {
     const redirectUris = pending
       .locator("dl > div")
       .filter({ hasText: /^Redirect URIs/ })
-      .locator("dd span");
+      .locator("dd > .signet-cell > span");
     await expectWithinViewport(page, redirectUris.last());
 
     // And the decided half of the page, whose only content is a refusal the seed
